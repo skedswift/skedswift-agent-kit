@@ -1,0 +1,55 @@
+{
+  "schema_version": "1.0",
+  "fixture": "short-too-long",
+  "description": "Public read-only MCP rehearsal: a 190-second vertical YouTube Short fails validation, switching to a 42-second vertical clip passes validation (still requires explicit publish intent and never schedules in demo mode).",
+  "demo": true,
+  "published": false,
+  "invalid_validate_post_args": {
+    "title": "Demo Short (190s — exceeds 180s limit)",
+    "caption": "Synthetic rehearsal clip that exceeds the YouTube Shorts 180-second limit.",
+    "media": [
+      "demo_med_vertical_190s"
+    ],
+    "ai_generated": false,
+    "tags": [
+      "series:demo",
+      "case:too_long"
+    ],
+    "targets": [
+      {
+        "account_id": "demo_acc_yt",
+        "format": "short",
+        "options": {
+          "privacy_status": "private",
+          "made_for_kids": false
+        }
+      }
+    ]
+  },
+  "fixed_validate_post_args": {
+    "title": "Demo Short (42s — fits limit)",
+    "caption": "Synthetic rehearsal clip trimmed to 42 seconds for YouTube Shorts.",
+    "media": [
+      "demo_med_vertical_42s"
+    ],
+    "ai_generated": false,
+    "tags": [
+      "series:demo",
+      "case:fixed"
+    ],
+    "targets": [
+      {
+        "account_id": "demo_acc_yt",
+        "format": "short",
+        "options": {
+          "privacy_status": "private",
+          "made_for_kids": false
+        }
+      }
+    ]
+  },
+  "top_posts_args": {
+    "metric": "views",
+    "limit": 3
+  }
+}

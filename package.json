@@ -1,0 +1,45 @@
+{
+  "name": "skedswift-agent-kit",
+  "version": "0.1.0-draft.2",
+  "description": "Zero-dependency companion CLI, installable agent skills, starter recipes, and public contract fixtures for evaluating SkedSwift without secrets or writes.",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "bin": {
+    "skedswift": "./bin/skedswift.mjs"
+  },
+  "files": [
+    "bin",
+    "src",
+    "fixtures",
+    "skills",
+    "examples",
+    "docs",
+    "README.md",
+    "LICENSE",
+    "SECURITY.md",
+    "CHANGELOG.md"
+  ],
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "test:cli": "node --test test/cli.test.mjs",
+    "test:recipes": "node --test test/recipes.test.mjs",
+    "test:hygiene": "node --test test/hygiene.test.mjs"
+  },
+  "keywords": [
+    "skedswift",
+    "mcp",
+    "social-media",
+    "ai-agents",
+    "cli",
+    "skills"
+  ],
+  "homepage": "https://skedswift.com",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/skedswift/skedswift-agent-kit"
+  }
+}

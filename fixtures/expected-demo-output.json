@@ -1,0 +1,269 @@
+{
+  "schema_version": "1.0",
+  "fixture": "short-too-long",
+  "demo": true,
+  "published": false,
+  "simulated_offline_transcript": true,
+  "notice": "Simulated offline transcript matching SkedSwift's public /mcp/demo synthetic fixtures. No live workspace, credentials, or publishing.",
+  "steps": [
+    {
+      "step": 1,
+      "label": "initialize",
+      "http_status": 200,
+      "response": {
+        "protocolVersion": "2025-03-26",
+        "capabilities": {
+          "tools": {
+            "listChanged": true
+          }
+        },
+        "serverInfo": {
+          "name": "skedswift-demo",
+          "title": "SkedSwift Public Demo (Synthetic)",
+          "version": "1.0.0"
+        },
+        "instructions": "[SYNTHETIC DEMO — READ-ONLY, NO PUBLISHING] Uses fixed synthetic demo_* fixtures only."
+      }
+    },
+    {
+      "step": 2,
+      "label": "notifications/initialized",
+      "http_status": 202,
+      "response": {
+        "accepted": true
+      }
+    },
+    {
+      "step": 3,
+      "label": "list_accounts",
+      "http_status": 200,
+      "response": {
+        "demo": true,
+        "published": false,
+        "demo_notice": "Synthetic demonstration data only. No live workspace, credentials, or publishing.",
+        "accounts": [
+          {
+            "id": "demo_acc_ig",
+            "brand_id": "demo_brand_main",
+            "platform": "instagram",
+            "handle": "demo_studio_ig",
+            "display_name": "Demo Studio IG (Synthetic)",
+            "mode": "sandbox",
+            "status": "active"
+          },
+          {
+            "id": "demo_acc_tt",
+            "brand_id": "demo_brand_main",
+            "platform": "tiktok",
+            "handle": "demo_studio_tt",
+            "display_name": "Demo Studio TT (Synthetic)",
+            "mode": "sandbox",
+            "status": "active"
+          },
+          {
+            "id": "demo_acc_yt",
+            "brand_id": "demo_brand_main",
+            "platform": "youtube",
+            "handle": "demo_studio_yt",
+            "display_name": "Demo Studio YT (Synthetic)",
+            "mode": "sandbox",
+            "status": "active"
+          }
+        ]
+      }
+    },
+    {
+      "step": 4,
+      "label": "list_media",
+      "http_status": 200,
+      "response": {
+        "demo": true,
+        "published": false,
+        "demo_notice": "Synthetic demonstration data only. No live workspace, credentials, or publishing.",
+        "media": [
+          {
+            "id": "demo_med_vertical_42s",
+            "kind": "video",
+            "mime": "video/mp4",
+            "bytes": 29360128,
+            "width": 1080,
+            "height": 1920,
+            "duration_ms": 42000,
+            "filename": "demo-vertical-42s.mp4"
+          },
+          {
+            "id": "demo_med_vertical_190s",
+            "kind": "video",
+            "mime": "video/mp4",
+            "bytes": 83886080,
+            "width": 1080,
+            "height": 1920,
+            "duration_ms": 190000,
+            "filename": "demo-vertical-190s.mp4"
+          },
+          {
+            "id": "demo_med_wide_60s",
+            "kind": "video",
+            "mime": "video/mp4",
+            "bytes": 41943040,
+            "width": 1920,
+            "height": 1080,
+            "duration_ms": 60000,
+            "filename": "demo-wide-60s.mp4"
+          },
+          {
+            "id": "demo_med_square_jpg",
+            "kind": "image",
+            "mime": "image/jpeg",
+            "bytes": 430080,
+            "width": 1080,
+            "height": 1080,
+            "duration_ms": null,
+            "filename": "demo-square.jpg"
+          },
+          {
+            "id": "demo_med_png_invalid_ig",
+            "kind": "image",
+            "mime": "image/png",
+            "bytes": 522240,
+            "width": 1080,
+            "height": 1350,
+            "duration_ms": null,
+            "filename": "demo-invalid-ig.png"
+          }
+        ]
+      }
+    },
+    {
+      "step": 5,
+      "label": "validate_post_190s_error",
+      "http_status": 200,
+      "response": {
+        "demo": true,
+        "published": false,
+        "demo_notice": "Synthetic demonstration data only. No live workspace, credentials, or publishing.",
+        "valid": false,
+        "ready_to_schedule": false,
+        "errors": [
+          {
+            "code": "video_too_long",
+            "field": "media",
+            "account_id": "demo_acc_yt",
+            "message": "Video is 190s; YouTube Shorts max duration is 180s. Trim at least 10s or select format \"video\"."
+          }
+        ],
+        "warnings": [
+          {
+            "code": "publish_intent_required",
+            "field": "scheduled_at",
+            "message": "Supply a future ISO-8601 scheduled_at with offset or publish_now: true before scheduling."
+          }
+        ]
+      }
+    },
+    {
+      "step": 6,
+      "label": "validate_post_42s_fix",
+      "http_status": 200,
+      "response": {
+        "demo": true,
+        "published": false,
+        "demo_notice": "Synthetic demonstration data only. No live workspace, credentials, or publishing.",
+        "valid": true,
+        "ready_to_schedule": false,
+        "errors": [],
+        "warnings": [
+          {
+            "code": "publish_intent_required",
+            "field": "scheduled_at",
+            "message": "Supply a future ISO-8601 scheduled_at with offset or publish_now: true before scheduling."
+          }
+        ]
+      }
+    },
+    {
+      "step": 7,
+      "label": "get_top_posts",
+      "http_status": 200,
+      "response": {
+        "demo": true,
+        "published": false,
+        "demo_notice": "Synthetic demonstration data only. No live workspace, credentials, or publishing.",
+        "posts": [
+          {
+            "post_id": "demo_post_2",
+            "brand_id": "demo_brand_main",
+            "account_id": "demo_acc_tt",
+            "platform": "tiktok",
+            "format": "video",
+            "handle": "demo_studio_tt",
+            "published_at": "2026-12-21T20:00:00.000Z",
+            "caption": "Synthetic TikTok sample: vertical walkthrough",
+            "tags": [
+              "series:demo",
+              "hook:demo"
+            ],
+            "metrics": {
+              "views": 8900,
+              "reach": 7300,
+              "likes": 610,
+              "comments": 44,
+              "shares": 58,
+              "saves": null,
+              "avg_view_duration_s": 18.5,
+              "watch_time_s": 164650
+            }
+          },
+          {
+            "post_id": "demo_post_1",
+            "brand_id": "demo_brand_main",
+            "account_id": "demo_acc_ig",
+            "platform": "instagram",
+            "format": "reel",
+            "handle": "demo_studio_ig",
+            "published_at": "2026-12-20T18:00:00.000Z",
+            "caption": "Synthetic Reel sample: hook test A",
+            "tags": [
+              "series:demo",
+              "hook:question"
+            ],
+            "metrics": {
+              "views": 4200,
+              "reach": 3400,
+              "likes": 240,
+              "comments": 18,
+              "shares": 22,
+              "saves": 31,
+              "avg_view_duration_s": 14.2,
+              "watch_time_s": 59640
+            }
+          },
+          {
+            "post_id": "demo_post_3",
+            "brand_id": "demo_brand_main",
+            "account_id": "demo_acc_yt",
+            "platform": "youtube",
+            "format": "short",
+            "handle": "demo_studio_yt",
+            "published_at": "2026-12-22T17:00:00.000Z",
+            "title": "Synthetic Short sample",
+            "caption": "Synthetic YouTube Short description",
+            "tags": [
+              "series:demo"
+            ],
+            "metrics": {
+              "views": 2600,
+              "reach": 2100,
+              "likes": 130,
+              "comments": 12,
+              "shares": 9,
+              "saves": null,
+              "avg_view_duration_s": 16,
+              "watch_time_s": 41600
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

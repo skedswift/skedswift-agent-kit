@@ -1,0 +1,30 @@
+name: CI (Offline Tests & Hygiene)
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  offline-test-and-hygiene:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Run offline unit tests, contract checks, and hygiene scan
+        run: node --test test/*.test.mjs
+
+      - name: Smoke-test CLI (offline & local brief preview)
+        run: |
+          node ./bin/skedswift.mjs --help
+          node ./bin/skedswift.mjs demo --fixture short-too-long --offline
+          node ./bin/skedswift.mjs brief --file ./fixtures/sample-week.json --preview

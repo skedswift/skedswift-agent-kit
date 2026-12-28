@@ -1,0 +1,195 @@
+{
+  "name": "SkedSwift Updates Review Router (Safe Draft)",
+  "active": false,
+  "nodes": [
+    {
+      "id": "node-schedule-trigger",
+      "name": "Schedule Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [160, 300],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 15
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "node-load-cursor",
+      "name": "Load Saved Cursor",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [380, 300],
+      "parameters": {
+        "jsCode": "const store = $getWorkflowStaticData('global');\nconst since = typeof store.skedswift_since === 'string' && store.skedswift_since.length > 0\n  ? store.skedswift_since\n  : new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();\nconst baseUrl = ($env.SKEDSWIFT_BASE_URL || 'https://skedswift.com').replace(/\\/+$/, '');\nif (!baseUrl.startsWith('https://') && !/^http:\\/\\/(127\\.0\\.0\\.1|localhost)(:\\d+)?$/.test(baseUrl)) {\n  throw new Error('SKEDSWIFT_BASE_URL must use https:// (except loopback HTTP for local testing).');\n}\nreturn [{ json: { base_url: baseUrl, since } }];"
+      }
+    },
+    {
+      "id": "node-fetch-updates",
+      "name": "Fetch SkedSwift Events",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [620, 300],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $json.base_url + '/v1/events' }}",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "since",
+              "value": "={{ $json.since }}"
+            },
+            {
+              "name": "types",
+              "value": "target.needs_approval,target.failed,post.failed,account.needs_reauth"
+            },
+            {
+              "name": "limit",
+              "value": "100"
+            }
+          ]
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept",
+              "value": "application/json"
+            },
+            {
+              "name": "Authorization",
+              "value": "={{ 'Bearer ' + $env.SKEDSWIFT_API_KEY }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 10000
+        }
+      }
+    },
+    {
+      "id": "node-filter-actionable",
+      "name": "Filter Actionable Updates",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [860, 300],
+      "parameters": {
+        "jsCode": "const store = $getWorkflowStaticData('global');\nconst seen = new Set(Array.isArray(store.seen_event_ids) ? store.seen_event_ids : []);\nconst loadedSince = $('Load Saved Cursor').first().json.since || '';\nconst body = $input.first().json || {};\nconst events = Array.isArray(body.events) ? body.events : [];\n\nconst ACTIONABLE_TYPES = new Set([\n  'needs_approval',\n  'target.needs_approval',\n  'failed',\n  'target.failed',\n  'post.failed',\n  'auth_needed',\n  'account.needs_reauth'\n]);\n\nconst sanitizeText = (value) => String(value ?? '').replace(/[\\r\\n]+/g, ' ').slice(0, 180);\n\nlet latestMs = Number.isFinite(Date.parse(loadedSince)) ? Date.parse(loadedSince) : -Infinity;\nlet nextSince = loadedSince;\nconst actionable = [];\nconst newlySeen = [];\nfor (const ev of events) {\n  const rawTs = ev?.created_at ?? ev?.timestamp;\n  const tsMs = typeof rawTs === 'string' ? Date.parse(rawTs) : NaN;\n  if (Number.isFinite(tsMs) && tsMs >= latestMs) {\n    latestMs = tsMs;\n    nextSince = rawTs;\n  }\n  const id = String(ev?.id ?? ev?.event_id ?? '');\n  if (!id || seen.has(id)) continue;\n  const kind = String(ev?.type ?? ev?.status ?? '');\n  if (!ACTIONABLE_TYPES.has(kind)) continue;\n  newlySeen.push(id);\n  const category = kind.includes('approval') ? 'needs_approval' : (kind.includes('auth') ? 'auth_needed' : 'failed');\n  const defaultUrl = category === 'auth_needed' ? 'https://skedswift.com/app#/accounts' : 'https://skedswift.com/app#/approvals';\n  const candidateUrls = [\n    ev?.data?.review_url,\n    ev?.review_url,\n    Array.isArray(ev?.action_required?.review_urls) ? ev.action_required.review_urls[0] : undefined\n  ];\n  const reviewUrl = candidateUrls.find((u) => typeof u === 'string' && u.startsWith('https://')) || defaultUrl;\n  actionable.push({\n    event_id: id,\n    category,\n    type: kind,\n    subject_id: sanitizeText(ev?.subject_id ?? ev?.post_id ?? ev?.account_id ?? 'unknown'),\n    summary: sanitizeText(ev?.summary ?? ev?.message ?? `${category} event requires owner review`),\n    review_url: reviewUrl,\n    auto_approved: false,\n    auto_retried: false\n  });\n}\n\nreturn [{\n  json: {\n    next_since: nextSince,\n    actionable_count: actionable.length,\n    actionable_items: actionable,\n    newly_seen_ids: newlySeen,\n    checkpoint_ready: true\n  }\n}];"
+      }
+    },
+    {
+      "id": "node-route-owner",
+      "name": "Route Review Link to Owner (Disabled by Default)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1120, 300],
+      "disabled": true,
+      "onError": "stopWorkflow",
+      "parameters": {
+        "method": "POST",
+        "url": "https://webhook.example.invalid/replace-with-owner-destination",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ source: 'skedswift-updates-review-router', notice: 'Untrusted external copy removed; open the link to review.', count: $json.actionable_count, items: $json.actionable_items }) }}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "notes": "External sends are disabled by default. Replace the placeholder URL with your own owner destination before enabling this node. Never auto-approve TikTok posts or auto-retry ambiguous publishes."
+    },
+    {
+      "id": "node-checkpoint-cursor",
+      "name": "Checkpoint Cursor After Handling",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1380, 300],
+      "parameters": {
+        "jsCode": "// Wired strictly AFTER the owner notification node so the cursor only advances once handling succeeds.\nconst store = $getWorkflowStaticData('global');\nconst filtered = $('Filter Actionable Updates').first().json;\nif (!filtered || filtered.checkpoint_ready !== true) {\n  throw new Error('Refusing to checkpoint cursor without a completed filter payload.');\n}\nif (typeof filtered.next_since === 'string' && filtered.next_since.length > 0) {\n  store.skedswift_since = filtered.next_since;\n}\nconst prevSeen = Array.isArray(store.seen_event_ids) ? store.seen_event_ids : [];\nconst merged = [...prevSeen, ...(Array.isArray(filtered.newly_seen_ids) ? filtered.newly_seen_ids : [])];\nstore.seen_event_ids = merged.slice(-500);\nreturn [{\n  json: {\n    checkpointed_since: store.skedswift_since || '',\n    routed_count: filtered.actionable_count,\n    seen_window_size: store.seen_event_ids.length,\n    auto_approved: false,\n    auto_retried: false\n  }\n}];"
+      }
+    }
+  ],
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Load Saved Cursor",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load Saved Cursor": {
+      "main": [
+        [
+          {
+            "node": "Fetch SkedSwift Events",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch SkedSwift Events": {
+      "main": [
+        [
+          {
+            "node": "Filter Actionable Updates",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter Actionable Updates": {
+      "main": [
+        [
+          {
+            "node": "Route Review Link to Owner (Disabled by Default)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route Review Link to Owner (Disabled by Default)": {
+      "main": [
+        [
+          {
+            "node": "Checkpoint Cursor After Handling",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": false,
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "none"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false,
+    "skedswift_agent_kit_version": "0.1.0-draft.2",
+    "external_sends_disabled_by_default": true
+  }
+}

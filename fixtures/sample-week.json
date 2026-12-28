@@ -1,0 +1,132 @@
+{
+  "schema_version": "1.0",
+  "demo": true,
+  "published": false,
+  "timezone": "America/New_York",
+  "notes": "Synthetic 7-day sample week for local validation with `skedswift brief --file fixtures/sample-week.json --preview`. Never transmitted or scheduled.",
+  "items": [
+    {
+      "scheduled_at": "2027-01-04T09:30:00-05:00",
+      "destination": "instagram",
+      "format": "reel",
+      "caption": "Hook test A: lead with the result in the first two seconds. #shortform",
+      "media": {
+        "mime": "video/mp4",
+        "width": 1080,
+        "height": 1920,
+        "duration_s": 42,
+        "size_mib": 28
+      },
+      "options": {
+        "share_to_feed": true
+      },
+      "tags": [
+        "series:demo",
+        "hook:result_first"
+      ]
+    },
+    {
+      "scheduled_at": "2027-01-05T12:00:00-05:00",
+      "destination": "tiktok",
+      "format": "video",
+      "caption": "Walkthrough clip sent as an Inbox draft for review and final posting inside TikTok.",
+      "media": {
+        "mime": "video/mp4",
+        "width": 1080,
+        "height": 1920,
+        "duration_s": 42,
+        "size_mib": 28
+      },
+      "options": {
+        "post_mode": "inbox"
+      },
+      "tags": [
+        "series:demo",
+        "mode:inbox"
+      ]
+    },
+    {
+      "scheduled_at": "2027-01-06T15:00:00-05:00",
+      "destination": "youtube",
+      "format": "short",
+      "title": "Trimming vertical clips under 180 seconds",
+      "caption": "Synthetic 42-second vertical Short rehearsal with explicit privacy and audience declarations.",
+      "media": {
+        "mime": "video/mp4",
+        "width": 1080,
+        "height": 1920,
+        "duration_s": 42,
+        "size_mib": 28
+      },
+      "options": {
+        "privacy_status": "private",
+        "made_for_kids": false,
+        "notify_subscribers": false
+      },
+      "tags": [
+        "series:demo",
+        "hook:question"
+      ]
+    },
+    {
+      "scheduled_at": "2027-01-07T11:00:00-05:00",
+      "destination": "instagram",
+      "format": "image",
+      "caption": "Static JPEG checklist card summarizing safe dimensions for vertical video.",
+      "media": {
+        "mime": "image/jpeg",
+        "width": 1080,
+        "height": 1080,
+        "size_mib": 0.42
+      },
+      "tags": [
+        "series:demo",
+        "format:card"
+      ]
+    },
+    {
+      "scheduled_at": "2027-01-08T16:30:00-05:00",
+      "destination": "tiktok",
+      "format": "video",
+      "caption": "Private Direct Post test awaiting creator review before dispatch.",
+      "media": {
+        "mime": "video/mp4",
+        "width": 1080,
+        "height": 1920,
+        "duration_s": 42,
+        "size_mib": 28
+      },
+      "options": {
+        "post_mode": "direct",
+        "privacy_level": "SELF_ONLY"
+      },
+      "tags": [
+        "series:demo",
+        "mode:direct_private"
+      ]
+    },
+    {
+      "scheduled_at": "2027-01-09T10:00:00-05:00",
+      "destination": "youtube",
+      "format": "short",
+      "title": "Hook test B: open with a single question",
+      "caption": "Paired synthetic experiment clip matching duration and posting window rules.",
+      "media": {
+        "mime": "video/mp4",
+        "width": 1080,
+        "height": 1920,
+        "duration_s": 42,
+        "size_mib": 28
+      },
+      "options": {
+        "privacy_status": "private",
+        "made_for_kids": false,
+        "notify_subscribers": false
+      },
+      "tags": [
+        "series:demo",
+        "hook:question"
+      ]
+    }
+  ]
+}
