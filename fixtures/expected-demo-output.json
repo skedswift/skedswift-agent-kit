@@ -4,7 +4,7 @@
   "demo": true,
   "published": false,
   "simulated_offline_transcript": true,
-  "notice": "Simulated offline transcript matching SkedSwift's public /mcp/demo synthetic fixtures. No live workspace, credentials, or publishing.",
+  "notice": "Simulated offline transcript matching SkedSwift's public /mcp/demo synthetic fixtures and validatePostPure output. No live workspace, credentials, or publishing.",
   "steps": [
     {
       "step": 1,
@@ -89,7 +89,9 @@
             "width": 1080,
             "height": 1920,
             "duration_ms": 42000,
-            "filename": "demo-vertical-42s.mp4"
+            "filename": "demo-vertical-42s.mp4",
+            "alt_text": "Synthetic 9:16 42-second demo clip",
+            "url": "https://demo.invalid/media/demo_med_vertical_42s.mp4"
           },
           {
             "id": "demo_med_vertical_190s",
@@ -99,7 +101,9 @@
             "width": 1080,
             "height": 1920,
             "duration_ms": 190000,
-            "filename": "demo-vertical-190s.mp4"
+            "filename": "demo-vertical-190s.mp4",
+            "alt_text": "Synthetic 9:16 190-second demo clip (exceeds 180s Short limit)",
+            "url": "https://demo.invalid/media/demo_med_vertical_190s.mp4"
           },
           {
             "id": "demo_med_wide_60s",
@@ -109,7 +113,9 @@
             "width": 1920,
             "height": 1080,
             "duration_ms": 60000,
-            "filename": "demo-wide-60s.mp4"
+            "filename": "demo-wide-60s.mp4",
+            "alt_text": "Synthetic 16:9 60-second demo clip",
+            "url": "https://demo.invalid/media/demo_med_wide_60s.mp4"
           },
           {
             "id": "demo_med_square_jpg",
@@ -119,7 +125,9 @@
             "width": 1080,
             "height": 1080,
             "duration_ms": null,
-            "filename": "demo-square.jpg"
+            "filename": "demo-square.jpg",
+            "alt_text": "Synthetic 1:1 JPEG demo image",
+            "url": "https://demo.invalid/media/demo_med_square_jpg.jpg"
           },
           {
             "id": "demo_med_png_invalid_ig",
@@ -129,7 +137,9 @@
             "width": 1080,
             "height": 1350,
             "duration_ms": null,
-            "filename": "demo-invalid-ig.png"
+            "filename": "demo-invalid-ig.png",
+            "alt_text": "Synthetic PNG demo image (rejected by Instagram JPEG-only rule)",
+            "url": "https://demo.invalid/media/demo_med_png_invalid_ig.png"
           }
         ]
       }
@@ -144,19 +154,43 @@
         "demo_notice": "Synthetic demonstration data only. No live workspace, credentials, or publishing.",
         "valid": false,
         "ready_to_schedule": false,
+        "scheduled_at": null,
+        "targets": [
+          {
+            "account_id": "demo_acc_yt",
+            "platform": "youtube",
+            "handle": "demo_studio_yt",
+            "mode": "sandbox",
+            "format": "short",
+            "caption_length": 74,
+            "media_count": 1,
+            "options": {
+              "category_id": "22",
+              "notify_subscribers": true,
+              "privacy_status": "private",
+              "made_for_kids": false
+            }
+          }
+        ],
         "errors": [
           {
+            "severity": "error",
             "code": "video_too_long",
-            "field": "media",
+            "field": "media[0]",
+            "message": "Video is 190s; maximum for short is 180s",
+            "hint": "Use format \"video\" for longer uploads.",
+            "target_index": 0,
             "account_id": "demo_acc_yt",
-            "message": "Video is 190s; YouTube Shorts max duration is 180s. Trim at least 10s or select format \"video\"."
+            "platform": "youtube"
           }
         ],
         "warnings": [
           {
+            "severity": "warning",
             "code": "publish_intent_required",
             "field": "scheduled_at",
-            "message": "Supply a future ISO-8601 scheduled_at with offset or publish_now: true before scheduling."
+            "message": "Specify a future scheduled_at timestamp or publish_now: true before scheduling.",
+            "hint": "Example: {\"scheduled_at\": \"2027-01-12T18:00:00-05:00\"} or {\"publish_now\": true}."
           }
         ]
       }
@@ -171,12 +205,32 @@
         "demo_notice": "Synthetic demonstration data only. No live workspace, credentials, or publishing.",
         "valid": true,
         "ready_to_schedule": false,
+        "scheduled_at": null,
+        "targets": [
+          {
+            "account_id": "demo_acc_yt",
+            "platform": "youtube",
+            "handle": "demo_studio_yt",
+            "mode": "sandbox",
+            "format": "short",
+            "caption_length": 66,
+            "media_count": 1,
+            "options": {
+              "category_id": "22",
+              "notify_subscribers": true,
+              "privacy_status": "private",
+              "made_for_kids": false
+            }
+          }
+        ],
         "errors": [],
         "warnings": [
           {
+            "severity": "warning",
             "code": "publish_intent_required",
             "field": "scheduled_at",
-            "message": "Supply a future ISO-8601 scheduled_at with offset or publish_now: true before scheduling."
+            "message": "Specify a future scheduled_at timestamp or publish_now: true before scheduling.",
+            "hint": "Example: {\"scheduled_at\": \"2027-01-12T18:00:00-05:00\"} or {\"publish_now\": true}."
           }
         ]
       }

@@ -2,30 +2,44 @@
 
 This matrix reflects SkedSwift's public contract (`GET /billing/plan`, `POST /fit.json`, `GET /openapi.json`, `GET /v1/platforms`, `POST /mcp`, and `POST /mcp/demo`). Live availability for every mode is always governed by `plan.mode_evidence` at evaluation time — never assume a format is sellable without checking `sellable: true` and `available_now: true`.
 
-> **Current pre-GA status:** New paid checkout is **closed** (`purchase_status: "closed"`), scheduled delivery is **paused** (`configured_delivery_mode: "paused"`), and the planned Creator launch price is **$15 USD/month** for up to **15 connected accounts** and **10 GiB** workspace storage. Always re-read `GET /billing/plan` live before recommending action.
+> **Current pre-GA status:** New paid checkout is **closed** (`purchase_status: "closed"`), scheduled delivery is **paused** (`configured_delivery_mode: "paused"`), and the planned Creator launch price is **$15 USD/month** for up to **15 connected accounts** and **10 GiB** workspace storage. Tool presence never implies guaranteed creator volume, immediate metric collection, or live publishing availability. Always re-read `GET /billing/plan` live before recommending action.
 
 ## API & MCP Surface Summary
 
 | Surface | Count | Auth & Notes |
 |---|---:|---|
-| Authenticated Creator MCP tools (`POST /mcp`) | **31** | OAuth 2.1 + PKCE S256 + DCR, or scoped Bearer API key (plus **2 resources** and **2 prompts**) |
+| Authenticated Creator MCP tools (`POST /mcp`) | **31** | OAuth 2.1 + PKCE S256 + DCR, or scoped Bearer API key (20 read-only, 10 non-destructive writes, 1 destructive `cancel_post`, 3 `openWorldHint: true`, longest name 25 chars; plus **2 resources** and **2 prompts**) |
 | OpenAPI 3.1 operations (`GET /openapi.json`) | **60** | Default Brief Link off; **63** operations when Brief Link is enabled |
 | Public anonymous demo tools (`POST /mcp/demo`) | **9** | Zero auth, synthetic `demo_*` fixtures only (`get_workspace`, `get_platform_capabilities`, `list_accounts`, `get_account`, `list_media`, `get_account_analytics`, `query_analytics`, `get_top_posts`, `validate_post`) |
 | Authenticated-only diagnostics | **2** | `get_performance_brief` and `get_post_timeline` are **authenticated-only** and **absent** from `/mcp/demo` |
+
+## Synced Analytics Tools & YouTube Import Boundaries
+
+| Tool / Surface | Synced Public Contract Behavior |
+|---|---|
+| `get_post_analytics` | Returns **stored** per-account latest metrics and time series (15m to 90d snapshots). Unverified legacy YouTube zeros normalize to `null`; a verified measured zero remains `0`. |
+| `refresh_post_analytics` | Queues a metrics refresh for eligible published targets (at most once every 5 minutes). A queue acknowledgment while automatic analytics/delivery are paused does **not** guarantee immediate collection. |
+| `get_account_analytics` | Returns stored daily follower counts, post totals, format breakdown, and applicable live YouTube sync coverage/availability (default last 30 days). |
+| `query_analytics` | Aggregates stored post performance with filters, metric coverage, optional YouTube sync coverage, and `group_by` (11 dimensions). |
+| `get_top_posts` | Ranks eligible stored published or public imported rows by a stored metric (**excluding `null` selected metrics**), with watch time, captions, and tags. |
+
+- **YouTube `listMedia` & coverage:** The YouTube adapter's `listMedia` reads the connected channel's uploads playlist (the worker requests up to **50 raw entries**). Public, dated videos can be imported as `video` (including Shorts); restricted or unavailable entries are excluded. Sync state distinguishes **partial**, **failed**, **verified-empty**, and **bounded** coverage. Report-only metrics (optional YouTube Analytics v2 watch time/retention) depend on granted permissions, provider availability, and reporting window. Optional `analytics_status` on `GET /v1/accounts` requires eligible authorized access; manual sync is separate. MCP `list_media` lists workspace assets only (no new MCP import tool or OpenAPI operation).
+- **Imported vs scheduled provenance & deduplication:** `source=imported` (`post_id=null`) stays separate from SkedSwift publications. Same account/platform/external-ID mirrors are suppressed. For visible numeric live TikTok IDs, a disconnected twin is suppressed when an active or `needs_reauth` row exists; this limited deduplication establishes **no** public completion.
+- **Inbox exclusion:** TikTok Inbox deliveries are excluded from `get_performance_brief`'s evidence set.
 
 ## `get_updates` vs `GET /v1/events`
 
 | Feed | Transport | Pagination / Filtering | Returned Shape |
 |---|---|---|---|
 | `get_updates` | **MCP-only** (`POST /mcp`) | Opaque `cursor` / `next_cursor`, `has_more`, `limit` (`1`–`100`) | `{ from, through, counts, items, next_cursor, has_more }` (requires `posts:read` or `accounts:read`) |
-| `GET /v1/events` | REST (`GET /v1/events`) | ISO-8601 `since` filter, optional `types`, `subject_id`, `limit` (`1`–`500`) — **no cursor pagination** | `{ events }` (requires `posts:read`, `accounts:read`, or `analytics:read`) |
+| `GET /v1/events` | REST (`GET /v1/events`) | ISO-8601 `since` filter, optional `types`, `subject_id`, `limit` (`1`–`500`) — returns newest matching events (**no cursor pagination**; full 100-event batch can skip overflow or ties if `since` advances) | `{ events }` (requires `posts:read`, `accounts:read`, or `analytics:read`) |
 
 ## Diagnostics & Evidence Tools (Authenticated-Only)
 
 ### `get_performance_brief` (`GET /v1/analytics/performance-brief`)
 - **Scopes:** requires `analytics:read`. `include_excerpts` defaults to `false` (`include_excerpts=0` on REST); setting `include_excerpts: true` (`1`) additionally requires mandatory `posts:read` (never an OR grant) and returns at most 10 redacted excerpts (max 120 code points each).
 - **Contract:** deterministic matched-age views checkpoints (`auto`, `24h` +/-2h, or `7d` +/-12h) from stored snapshots, grouped per account/platform/format/source.
-- **Honesty & isolation:** unmarked legacy YouTube zeros are flagged `legacy_youtube_zero_unverified` and excluded from conclusions; sandbox records are counted separately in `simulated` and never pooled with live metrics.
+- **Honesty & isolation:** unmarked legacy YouTube zeros are flagged `legacy_youtube_zero_unverified` and excluded from conclusions; TikTok Inbox deliveries are excluded from the brief's evidence set; sandbox records are counted separately in `simulated` and never pooled with live metrics.
 - **Anti-hallucination gates:** `confidence.status` stays `"insufficient_evidence"` and `alerts` remain empty whenever fewer than **5 comparable measured posts per variant**, fewer than **2 distinct ISO weeks**, or fewer than **2 variants** exist.
 - **Experiment guardrail:** `next_experiment.allowed_next_action` is `"prepare_draft_for_owner_review"`; `forbidden_actions` are `["auto_delete", "auto_repost", "auto_publish", "spend"]`.
 
@@ -73,7 +87,7 @@ Pass any of these **10 slugs** via `unsupported_platforms` in `POST /fit.json` (
 | Max single file upload | `1 GiB` (stricter per-format caps apply below) |
 | Instagram image | JPEG only (`image/jpeg`), max `8 MiB` |
 | Instagram Reel | `3s` to `15min` (`900s`), max `300 MiB`, `100` API posts / rolling 24h per account |
-| TikTok | Explicit `options.post_mode: "inbox"` or `"direct"` required on every live target; ~15 Direct Posts/creator/day; unaudited Direct Post is restricted to `SELF_ONLY` |
+| TikTok | Explicit `options.post_mode: "inbox"` or `"direct"` required on every live target; ~15 Direct Posts/creator/day subject to TikTok limits (not guaranteed); unaudited Direct Post is restricted to `SELF_ONLY` |
 | YouTube Shorts | `<= 180s`, vertical (9:16) or square (1:1); requires `title`, `privacy_status`, and boolean `made_for_kids` |
 | YouTube shared daily quota | `100` upload attempts per Pacific day across all workspaces (`10` per workspace fair share; no guaranteed slot reservation; inspect `available_for_new_schedules` and `resets_at`) |
 | Public `/fit.json` request | Strict JSON `<= 4 KiB`, `additionalProperties: false`, zero PII/URLs, 30 req/min/IP; dated comparisons cover `1–50` profiles |

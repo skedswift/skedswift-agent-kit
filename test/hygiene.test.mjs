@@ -59,6 +59,7 @@ const RELEASE_ID_RE = new RegExp(
     '20261227-151123-' + 'zsOqFLOb',
     '20261227-102529-' + 'hgEkKGH0',
     '20261228-100649-' + 'bJRh5wKI',
+    '20261228-144804-' + 'A5ZH4n8R',
   ].join('|'),
 );
 

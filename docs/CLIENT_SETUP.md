@@ -6,9 +6,30 @@ SkedSwift exposes two remote MCP endpoints and a REST API:
 - **Authenticated workspace MCP (Streamable HTTP, OAuth 2.1 + PKCE S256 + DCR or scoped Bearer API key, 31 Creator tools + 2 resources + 2 prompts):** `POST https://skedswift.com/mcp`
 - **REST OpenAPI 3.1 (`60` operations; `63` when Brief Link is enabled):** `GET https://skedswift.com/openapi.json`
 
-> **Pre-GA status:** New paid checkout is currently **closed** and scheduled delivery is **paused** (planned Creator price **$15 USD/month**, up to 15 accounts / 10 GiB workspace storage). Re-check `GET https://skedswift.com/billing/plan` before initiating any owner handoff.
+> **Pre-GA status:** New paid checkout is currently **closed** and scheduled delivery is **paused** (planned Creator price **$15 USD/month**, up to 15 accounts / 10 GiB workspace storage). Tool presence never implies guaranteed volume, immediate metric collection, or live publishing. Re-check `GET https://skedswift.com/billing/plan` before initiating any owner handoff.
 >
-> **Truthfulness standard:** A configuration snippet below does not imply end-to-end OAuth verification unless explicitly labeled as verified for a tested build. Always separate a **remote URL recipe (end-to-end OAuth verification pending)** from **verified end-to-end** status.
+> **Truthfulness standard:** A configuration snippet or Markdown test never implies a client compatibility badge or end-to-end OAuth verification. Always separate a **remote URL recipe (end-to-end OAuth verification pending)** from **verified end-to-end** status. Credentials, billing, and approvals stay strictly with the owner.
+
+## Evaluation-First Sequence (Start Offline)
+
+1. **Offline synthetic rehearsal first (Node >= 22, zero network calls):**
+   ```sh
+   node ./bin/skedswift.mjs demo --fixture short-too-long --offline
+   ```
+   Demonstrates the synthetic 190s rejection -> 42s fix while staying unscheduled and unpublished.
+2. **Only with explicit separate network authorization — inspect the site's discovery descriptor and 2-profile TikTok Inbox fit:**
+   ```sh
+   node ./bin/skedswift.mjs doctor
+   node ./bin/skedswift.mjs fit --accounts 2 --platforms tiktok --tiktok inbox_draft
+   ```
+   Note: `doctor` reads the site's own `/.well-known/mcp/server.json` descriptor and **cannot verify an external Official MCP Registry listing**. Stop cleanly when `plan`/`fit` reports closed, unavailable, or unfit.
+3. **Optional broader evaluation tests:**
+   ```sh
+   node ./bin/skedswift.mjs fit --accounts 10 --platforms instagram,tiktok,youtube --tiktok inbox_draft --youtube-per-day 2
+   node ./bin/skedswift.mjs fit --accounts 10 --platforms instagram,tiktok,youtube --tiktok inbox_draft --unsupported linkedin,other
+   node ./bin/skedswift.mjs demo --fixture short-too-long
+   node ./bin/skedswift.mjs brief --file ./fixtures/sample-week.json --preview
+   ```
 
 ## Status Matrix
 
@@ -44,15 +65,6 @@ Generic JSON shape (replace the placeholder token only inside your client's priv
 }
 ```
 
-If your client cannot complete OAuth or attach custom headers, use the no-write CLI route instead (`--unsupported` accepts all 10 slugs including `other`):
-
-```sh
-node ./bin/skedswift.mjs doctor
-node ./bin/skedswift.mjs fit --accounts 10 --platforms instagram,tiktok,youtube --tiktok inbox_draft --unsupported linkedin,other
-node ./bin/skedswift.mjs demo --fixture short-too-long
-node ./bin/skedswift.mjs brief --file ./fixtures/sample-week.json --preview
-```
-
 ## Installing & Uninstalling Skills
 
 | Client | Install Path | Uninstall |
@@ -65,8 +77,8 @@ node ./bin/skedswift.mjs brief --file ./fixtures/sample-week.json --preview
 ## Polling & Diagnostic Notes
 
 - **`get_updates`** is the **MCP-only** cursor-paginated feed (`cursor` / `next_cursor`, `has_more`, `counts`, `items`).
-- **`GET /v1/events`** is the REST audit feed returning `{ events }` with an ISO-8601 `since` filter (no cursor pagination).
-- **`get_performance_brief`** (`analytics:read`; opt-in `include_excerpts: false` default requiring `posts:read` only when `true`) and **`get_post_timeline`** (`posts:read`, mandatory `evidence_limits` disclaimer) are authenticated-only and absent from `/mcp/demo`.
+- **`GET /v1/events`** is the REST audit feed returning `{ events }` with an ISO-8601 `since` filter (returns newest matching events; **no cursor pagination** — do not blindly advance `since` on a full 100-event batch).
+- **`get_performance_brief`** (`analytics:read`; opt-in `include_excerpts: false` default requiring `posts:read` only when `true`; TikTok Inbox excluded) and **`get_post_timeline`** (`posts:read`, mandatory `evidence_limits` disclaimer) are authenticated-only and absent from `/mcp/demo`.
 
 ## Local Media Upload Fallback
 

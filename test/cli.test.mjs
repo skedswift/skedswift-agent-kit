@@ -70,6 +70,9 @@ function makePlan(overrides = {}) {
   };
 }
 
+const VERDICT_RANK = { fit: 0, limited: 1, manual_step: 2, not_yet: 3 };
+const worseVerdict = (a, b) => (VERDICT_RANK[b] > VERDICT_RANK[a] ? b : a);
+
 function evaluateMockFit(body, plan, { freshComparison = true } = {}) {
   const accounts = body.accounts;
   const maxAccounts = plan.max_accounts;
@@ -91,7 +94,7 @@ function evaluateMockFit(body, plan, { freshComparison = true } = {}) {
     if (p === 'instagram') {
       const rec = plan.mode_evidence['instagram.reel'];
       const st = purchaseOpen && rec.sellable ? 'fit' : 'not_yet';
-      if (st === 'not_yet') verdict = 'not_yet';
+      verdict = worseVerdict(verdict, st);
       platforms.instagram = {
         status: st,
         mode_id: 'instagram.reel',
@@ -99,6 +102,12 @@ function evaluateMockFit(body, plan, { freshComparison = true } = {}) {
         proof_date: rec.proof_date,
         audience: rec.audience,
         requires_human_step: false,
+        modes: {
+          'instagram.image': plan.mode_evidence['instagram.image'],
+          'instagram.reel': plan.mode_evidence['instagram.reel'],
+          'instagram.carousel': plan.mode_evidence['instagram.carousel'],
+          'instagram.story': plan.mode_evidence['instagram.story'],
+        },
         works: ['Format validation via validate_post and /video-check.json'],
         blocked: purchaseOpen ? [] : [`Checkout is ${plan.purchase_status}.`],
         unknown: rec.sellable ? [] : ['Independent customer Instagram Reel delivery is testing.'],
@@ -110,8 +119,25 @@ function evaluateMockFit(body, plan, { freshComparison = true } = {}) {
       const modeId = isDirect ? 'tiktok.video.direct' : 'tiktok.video.inbox';
       const rec = plan.mode_evidence[modeId];
       ownerMustDo.push('Approve every TikTok Direct Post and Inbox draft in SkedSwift Review.');
-      const st = !purchaseOpen || need === 'public_auto_post' || !rec.sellable ? 'not_yet' : 'manual_step';
-      if (st === 'not_yet') verdict = 'not_yet';
+      if (need === 'inbox_draft') {
+        ownerMustDo.push('Finish every TikTok Inbox draft inside the TikTok app.');
+      }
+      let st = 'manual_step';
+      const blocked = [];
+      const unknown = [];
+      if (!purchaseOpen) blocked.push(`Checkout is ${plan.purchase_status}.`);
+      if (need === 'public_auto_post') {
+        blocked.push('Autonomous public TikTok conflicts with mandatory Creator Review.');
+        st = 'not_yet';
+      } else if (need === 'public_direct' && rec.audience !== 'public') {
+        blocked.push('Direct Post is private (SELF_ONLY) until TikTok completes its audit.');
+        st = 'not_yet';
+      } else if (!rec.sellable) {
+        unknown.push(`TikTok ${isDirect ? 'Direct Post' : 'Inbox draft'} video delivery is ${rec.status}.`);
+        st = 'not_yet';
+      }
+      if (blocked.length > 0) st = 'not_yet';
+      verdict = worseVerdict(verdict, st);
       platforms.tiktok = {
         status: st,
         mode_id: modeId,
@@ -119,17 +145,23 @@ function evaluateMockFit(body, plan, { freshComparison = true } = {}) {
         proof_date: rec.proof_date,
         audience: rec.audience,
         requires_human_step: true,
-        works: [],
-        blocked: purchaseOpen ? [] : [`Checkout is ${plan.purchase_status}.`],
-        unknown: rec.sellable ? [] : ['TikTok video delivery is testing.'],
-        why: need === 'public_auto_post'
-          ? 'Autonomous public TikTok conflicts with mandatory Creator Review.'
-          : 'TikTok requires creator review in SkedSwift.',
+        modes: {
+          'tiktok.video.inbox': plan.mode_evidence['tiktok.video.inbox'],
+          'tiktok.photo.inbox': plan.mode_evidence['tiktok.photo.inbox'],
+          'tiktok.video.direct': plan.mode_evidence['tiktok.video.direct'],
+          'tiktok.photo.direct': plan.mode_evidence['tiktok.photo.direct'],
+        },
+        works: st === 'manual_step' ? ['TikTok video Inbox drafts verified (approve in SkedSwift, finish in TikTok).'] : [],
+        blocked,
+        unknown,
+        why: blocked.length || unknown.length
+          ? [...blocked, ...unknown].join(' ')
+          : 'TikTok Inbox drafts require one-click approval in SkedSwift plus final posting in TikTok.',
       };
     } else if (p === 'youtube') {
       const rec = plan.mode_evidence['youtube.short'];
       const st = !purchaseOpen || !rec.sellable ? 'not_yet' : 'limited';
-      if (st === 'not_yet') verdict = 'not_yet';
+      verdict = worseVerdict(verdict, st);
       platforms.youtube = {
         status: st,
         mode_id: 'youtube.short',
@@ -137,6 +169,10 @@ function evaluateMockFit(body, plan, { freshComparison = true } = {}) {
         proof_date: rec.proof_date,
         audience: rec.audience,
         requires_human_step: false,
+        modes: {
+          'youtube.short': plan.mode_evidence['youtube.short'],
+          'youtube.video': plan.mode_evidence['youtube.video'],
+        },
         works: ['Video/Short validation'],
         blocked: purchaseOpen ? [] : [`Checkout is ${plan.purchase_status}.`],
         unknown: rec.sellable ? [] : ['Independent customer YouTube Short delivery is pending.'],
@@ -278,6 +314,13 @@ async function startMockServer() {
     demoSteps: [],
     sawAuthHeader: false,
     demoHitCount: 0,
+    registryDescriptor: {
+      $schema: 'https://static.modelcontextprotocol.io/schemas/2025-07-09/server.schema.json',
+      name: 'com.skedswift/skedswift',
+      description: 'Schedule and validate Instagram, TikTok and YouTube posts with creator review gates and analytics.',
+      version: '1.0.0',
+      remotes: [{ type: 'streamable-http', url: 'https://skedswift.com/mcp' }],
+    },
   };
 
   const server = http.createServer(async (req, res) => {
@@ -300,13 +343,7 @@ async function startMockServer() {
       return sendJson(200, { plan: state.plan });
     }
     if (req.method === 'GET' && req.url === '/.well-known/mcp/server.json') {
-      return sendJson(200, {
-        $schema: 'https://static.modelcontextprotocol.io/schemas/2025-07-09/server.schema.json',
-        name: 'com.skedswift/skedswift',
-        description: 'Schedule and validate Instagram, TikTok and YouTube posts with creator review gates and analytics.',
-        version: '1.0.0',
-        remotes: [{ type: 'streamable-http', url: 'https://skedswift.com/mcp' }],
-      });
+      return sendJson(200, state.registryDescriptor);
     }
     if (req.method === 'POST' && req.url === '/fit.json') {
       const raw = await readBody();
@@ -495,6 +532,30 @@ describe('skedswift doctor', () => {
       server.close();
     }
   });
+
+  it('parses both legacy 2025-07-09 and 2025-12-11 site discovery descriptors cleanly', async () => {
+    const { server, baseUrl, state } = await startMockServer();
+    try {
+      const legacy = JSON.parse((await runCli(['doctor', '--base-url', baseUrl, '--json'])).stdout);
+      assert.equal(legacy.registry.ok, true);
+      assert.equal(legacy.registry.schema, 'https://static.modelcontextprotocol.io/schemas/2025-07-09/server.schema.json');
+
+      state.registryDescriptor = {
+        $schema: 'https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json',
+        name: 'com.skedswift/skedswift',
+        title: 'SkedSwift',
+        description: 'Evaluate synthetic social drafts at /mcp/demo. Checkout closed. Delivery paused.',
+        version: '1.0.0',
+        remotes: [{ type: 'streamable-http', url: 'https://skedswift.com/mcp' }],
+      };
+      const modern = JSON.parse((await runCli(['doctor', '--base-url', baseUrl, '--json'])).stdout);
+      assert.equal(modern.registry.ok, true);
+      assert.equal(modern.registry.schema, 'https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json');
+      assert.equal(modern.registry.name, 'com.skedswift/skedswift');
+    } finally {
+      server.close();
+    }
+  });
 });
 
 describe('skedswift fit', () => {
@@ -610,6 +671,88 @@ describe('skedswift fit', () => {
       ]);
       assert.equal(outOfRangeRes.exitCode, 0);
       assert.match(outOfRangeRes.stdout, /out of range/);
+    } finally {
+      server.close();
+    }
+  });
+
+  it('pins 2-profile TikTok Inbox payload, closed stop, proven Inbox manual_step handoff, and Direct rejection', async () => {
+    const { server, baseUrl, state } = await startMockServer();
+    try {
+      // Closed / paused or private pilot -> not_yet / stop_before_checkout
+      const closedRes = await runCli([
+        'fit',
+        '--accounts', '2',
+        '--platforms', 'tiktok',
+        '--tiktok', 'inbox_draft',
+        '--base-url', baseUrl,
+        '--json',
+      ]);
+      assert.equal(closedRes.exitCode, 0);
+      assert.deepEqual(state.lastFitBody, {
+        accounts: 2,
+        platforms: ['tiktok'],
+        tiktok_needs: 'inbox_draft',
+      });
+      const closedData = JSON.parse(closedRes.stdout);
+      assert.equal(closedData.verdict, 'not_yet');
+      assert.equal(closedData.can_start_for_request, false);
+      assert.equal(closedData.stop_rule.action, 'stop_before_checkout');
+
+      // Open Inbox-only GA: ONLY tiktok.video.inbox is proven/sellable/available_now
+      const inboxOnlyEvidence = makeModeEvidence('testing', false, false, null);
+      inboxOnlyEvidence['tiktok.video.inbox'] = {
+        status: 'proven',
+        proof_date: '2026-12-28',
+        expires_at: null,
+        audience: 'inbox_draft',
+        requires_human_step: true,
+        sellable: true,
+        available_now: true,
+        reason: null,
+      };
+      state.plan = makePlan({
+        purchase_status: 'available',
+        checkout_available: true,
+        delivery_ready: true,
+        signup_available: true,
+        configured_delivery_mode: 'full',
+        purchase_url: 'https://skedswift.com/billing/checkout',
+        checkout_blockers: [],
+        mode_evidence: inboxOnlyEvidence,
+      });
+
+      const provenRes = await runCli([
+        'fit',
+        '--accounts', '2',
+        '--platforms', 'tiktok',
+        '--tiktok', 'inbox_draft',
+        '--base-url', baseUrl,
+        '--json',
+      ]);
+      assert.equal(provenRes.exitCode, 0);
+      const provenData = JSON.parse(provenRes.stdout);
+      assert.equal(provenData.verdict, 'manual_step');
+      assert.equal(provenData.can_start_for_request, true);
+      assert.equal(provenData.stop_rule.action, 'owner_review_handoff');
+      assert.ok(provenData.owner_must_do.includes('Finish every TikTok Inbox draft inside the TikTok app.'));
+
+      // Direct Post modes remain rejected (not_yet) without Direct proof
+      for (const directNeed of ['private_direct', 'public_direct']) {
+        const directRes = await runCli([
+          'fit',
+          '--accounts', '2',
+          '--platforms', 'tiktok',
+          '--tiktok', directNeed,
+          '--base-url', baseUrl,
+          '--json',
+        ]);
+        assert.equal(directRes.exitCode, 0);
+        const directData = JSON.parse(directRes.stdout);
+        assert.equal(directData.verdict, 'not_yet', `Expected not_yet for ${directNeed}`);
+        assert.equal(directData.can_start_for_request, false);
+        assert.equal(directData.stop_rule.action, 'stop_before_checkout');
+      }
     } finally {
       server.close();
     }

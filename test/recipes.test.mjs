@@ -20,6 +20,23 @@ async function startRecipeMock() {
   const state = {
     lastBriefQuery: null,
     briefPayload: null,
+    planPayload: {
+      purchase_status: 'closed',
+      checkout_available: false,
+      signup_available: true,
+      delivery_ready: false,
+      configured_delivery_mode: 'paused',
+      mode: 'live',
+      checkout_blockers: [{ code: 'delivery_paused', message: 'Paused', hint: 'Wait', retryable: true }],
+      mode_evidence: {},
+    },
+    fitPayload: {
+      verdict: 'not_yet',
+      can_start_for_request: false,
+      platforms: {},
+      owner_must_do: ['Wait until live checkout opens.'],
+    },
+    restValidationPayload: null,
   };
   const server = http.createServer(async (req, res) => {
     const reqUrl = new URL(req.url ?? '/', 'http://127.0.0.1');
@@ -34,23 +51,21 @@ async function startRecipeMock() {
     };
 
     if (req.method === 'GET' && reqUrl.pathname === '/billing/plan') {
-      return sendJson(200, {
-        plan: {
-          purchase_status: 'closed',
-          checkout_available: false,
-          signup_available: true,
-          delivery_ready: false,
-          configured_delivery_mode: 'paused',
-          checkout_blockers: [{ code: 'delivery_paused', message: 'Paused', hint: 'Wait', retryable: true }],
-        },
-      });
+      return sendJson(200, { plan: state.planPayload });
     }
     if (req.method === 'POST' && reqUrl.pathname === '/fit.json') {
       await readBody();
-      return sendJson(200, {
-        verdict: 'not_yet',
-        can_start_for_request: false,
-        owner_must_do: ['Wait until live checkout opens.'],
+      return sendJson(200, state.fitPayload);
+    }
+    if (req.method === 'POST' && reqUrl.pathname === '/v1/posts/validate') {
+      await readBody();
+      return sendJson(200, state.restValidationPayload ?? {
+        valid: true,
+        ready_to_schedule: false,
+        scheduled_at: null,
+        targets: [],
+        errors: [],
+        warnings: [{ code: 'publish_intent_required' }],
       });
     }
     if (req.method === 'GET' && reqUrl.pathname === '/v1/analytics/performance-brief') {
@@ -210,9 +225,17 @@ describe('n8n starter workflow', () => {
     assert.ok(filterNode.parameters.jsCode.includes('needs_approval'));
     assert.ok(filterNode.parameters.jsCode.includes('failed'));
     assert.ok(filterNode.parameters.jsCode.includes('auth_needed'));
+    assert.ok(filterNode.parameters.jsCode.includes('#/review'), 'Expected #/review fallback for approvals');
+    assert.ok(filterNode.parameters.jsCode.includes('#/activity'), 'Expected #/activity fallback for failures');
+    assert.ok(filterNode.parameters.jsCode.includes('#/accounts'), 'Expected #/accounts fallback for reauth');
+    assert.ok(!raw.includes('#/approvals'), 'Nonexistent #/approvals fallback must be removed');
+    assert.ok(filterNode.parameters.jsCode.includes('events.length >= 100'));
+    assert.ok(filterNode.parameters.jsCode.includes('reconcile_required: batchFull'));
+    assert.ok(filterNode.parameters.jsCode.includes('checkpoint_ready: !batchFull'));
     assert.equal(routeNode.disabled, true);
     assert.equal(routeNode.onError, 'stopWorkflow');
     assert.ok(checkpointNode && checkpointNode.parameters.jsCode.includes('skedswift_since'));
+    assert.ok(checkpointNode.parameters.jsCode.includes('reconcile_required === true'));
 
     // Ensure checkpoint node is wired strictly AFTER the outbound route node.
     const loadTargets = (wf.connections['Load Saved Cursor']?.main?.[0] ?? []).map((e) => e.node);
@@ -227,23 +250,132 @@ describe('n8n starter workflow', () => {
     const readme = await readFile(join(ROOT, 'examples/n8n/README.md'), 'utf8');
     assert.ok(readme.includes('GET /v1/events'));
     assert.ok(readme.includes('get_updates'));
+    assert.ok(readme.includes('#/review'));
+    assert.ok(readme.includes('#/activity'));
+    assert.ok(readme.includes('newest 100 matching events'));
     assert.ok(!readme.includes('/v1/' + 'updates'));
   });
 });
 
 describe('Vercel AI SDK & LangChain starters', () => {
-  it('validate-and-handoff stops cleanly with idempotency_key and zero writes', async () => {
-    const { server, baseUrl } = await startRecipeMock();
+  it('validate-and-handoff stops cleanly with idempotency_key on closed plans, synthetic demos, missing intent, and unmatched target modes', async () => {
+    const { server, baseUrl, state } = await startRecipeMock();
     try {
-      const result = await runValidateAndHandoff({ baseUrl });
-      assert.equal(result.status, 'stopped_not_yet');
-      assert.equal(result.owner_approval_required, true);
-      assert.equal(result.created_post, false);
-      assert.equal(result.published, false);
-      assert.equal(result.checkout_opened, false);
-      assert.match(result.idempotency_key, /^ss_idem_[0-9a-f]{24}$/);
-      assert.equal(result.validation_surface, 'public_mcp_demo');
-      assert.equal(result.demo, true);
+      const closed = await runValidateAndHandoff({ baseUrl });
+      assert.equal(closed.status, 'stopped_not_yet');
+      assert.equal(closed.owner_approval_required, true);
+      assert.equal(closed.created_post, false);
+      assert.equal(closed.published, false);
+      assert.equal(closed.checkout_opened, false);
+      assert.match(closed.idempotency_key, /^ss_idem_[0-9a-f]{24}$/);
+      assert.equal(closed.validation_surface, 'public_mcp_demo');
+      assert.equal(closed.demo, true);
+      assert.ok(closed.stop_reasons.includes('synthetic_demo_cannot_authorize_handoff'));
+      assert.ok(closed.stop_reasons.includes('publish_intent_required'));
+
+      // Regression: open Inbox-only GA + TikTok Inbox fit MUST STILL STOP on synthetic demo / YouTube Short proposal
+      const inboxMode = { status: 'proven', sellable: true, available_now: true, audience: 'inbox_draft', requires_human_step: true };
+      const unprovenMode = { status: 'testing', sellable: false, available_now: false, audience: 'private_only', requires_human_step: false };
+      state.planPayload = {
+        purchase_status: 'available',
+        checkout_available: true,
+        signup_available: true,
+        delivery_ready: true,
+        configured_delivery_mode: 'full',
+        mode: 'live',
+        checkout_blockers: [],
+        mode_evidence: {
+          'tiktok.video.inbox': inboxMode,
+          'youtube.short': unprovenMode,
+        },
+      };
+      state.fitPayload = {
+        verdict: 'manual_step',
+        can_start_for_request: true,
+        platforms: {
+          tiktok: {
+            status: 'manual_step',
+            mode_id: 'tiktok.video.inbox',
+            modes: { 'tiktok.video.inbox': inboxMode },
+          },
+        },
+        owner_must_do: ['Approve in SkedSwift and finish in TikTok.'],
+      };
+
+      const demoOnOpen = await runValidateAndHandoff({ baseUrl });
+      assert.equal(demoOnOpen.status, 'stopped_not_yet');
+      assert.ok(demoOnOpen.stop_reasons.includes('synthetic_demo_cannot_authorize_handoff'));
+      assert.ok(demoOnOpen.stop_reasons.includes('publish_intent_required'));
+      assert.ok(demoOnOpen.stop_reasons.includes('target_mode_unresolved'));
+
+      // Authenticated YouTube Short proposal against Inbox-only GA + TikTok fit -> stopped_not_yet
+      const fakeToken = 'fake_loopback_only_token';
+      state.restValidationPayload = {
+        valid: true,
+        ready_to_schedule: true,
+        scheduled_at: '2027-01-12T18:00:00-05:00',
+        targets: [{ account_id: 'acc_yt', platform: 'youtube', format: 'short', options: { privacy_status: 'private', made_for_kids: false } }],
+        errors: [],
+        warnings: [],
+      };
+      const unmatched = await runValidateAndHandoff({
+        baseUrl,
+        apiToken: fakeToken,
+        proposal: {
+          title: 'Short',
+          caption: 'Unmatched mode proposal',
+          targets: [{ account_id: 'acc_yt', format: 'short', options: { privacy_status: 'private', made_for_kids: false } }],
+          scheduled_at: '2027-01-12T18:00:00-05:00',
+        },
+      });
+      assert.equal(unmatched.status, 'stopped_not_yet');
+      assert.ok(unmatched.stop_reasons.includes('target_platform_not_approved_by_fit:youtube'));
+      assert.ok(unmatched.stop_reasons.includes('target_mode_not_ready:youtube.short'));
+
+      // Authenticated TikTok Inbox proposal missing publish intent (ready_to_schedule: false) -> stopped_not_yet
+      state.restValidationPayload = {
+        valid: true,
+        ready_to_schedule: false,
+        scheduled_at: null,
+        targets: [{ account_id: 'acc_tt', platform: 'tiktok', format: 'video', options: { post_mode: 'inbox' } }],
+        errors: [],
+        warnings: [{ code: 'publish_intent_required' }],
+      };
+      const noIntent = await runValidateAndHandoff({
+        baseUrl,
+        apiToken: fakeToken,
+        proposal: {
+          caption: 'Draft without schedule time',
+          targets: [{ account_id: 'acc_tt', format: 'video', options: { post_mode: 'inbox' } }],
+        },
+      });
+      assert.equal(noIntent.status, 'stopped_not_yet');
+      assert.ok(noIntent.stop_reasons.includes('publish_intent_required'));
+
+      // Authenticated matching TikTok Inbox proposal with ready_to_schedule: true -> awaiting_owner_approval
+      state.restValidationPayload = {
+        valid: true,
+        ready_to_schedule: true,
+        scheduled_at: '2027-01-12T18:00:00-05:00',
+        targets: [{ account_id: 'acc_tt', platform: 'tiktok', format: 'video', options: { post_mode: 'inbox' } }],
+        errors: [],
+        warnings: [],
+      };
+      const matched = await runValidateAndHandoff({
+        baseUrl,
+        apiToken: fakeToken,
+        proposal: {
+          caption: 'Ready TikTok Inbox proposal',
+          scheduled_at: '2027-01-12T18:00:00-05:00',
+          targets: [{ account_id: 'acc_tt', format: 'video', options: { post_mode: 'inbox' } }],
+        },
+      });
+      assert.equal(matched.status, 'awaiting_owner_approval');
+      assert.deepEqual(matched.stop_reasons, []);
+      assert.equal(matched.demo, false);
+      assert.equal(matched.created_post, false);
+      assert.equal(matched.published, false);
+      assert.equal(matched.checkout_opened, false);
     } finally {
       server.close();
     }
@@ -347,13 +479,16 @@ describe('Agent SKILL.md files & fixtures', () => {
         'evidence_limits',
         'other',
         'ambiguous timeout',
+        '--offline',
+        '--accounts 2 --platforms tiktok --tiktok inbox_draft',
+        'cannot verify an external Official MCP Registry listing',
       ]) {
         assert.ok(content.includes(requiredPhrase), `skills/${client}/SKILL.md missing "${requiredPhrase}"`);
       }
     });
   }
 
-  it('docs/CAPABILITY_MATRIX.md matches live 31-tool / 60-op / 9-demo / 10-slug contract', async () => {
+  it('docs/CAPABILITY_MATRIX.md matches live 31-tool / 60-op / 9-demo / 10-slug / J2 analytics contract', async () => {
     const matrix = await readFile(join(ROOT, 'docs/CAPABILITY_MATRIX.md'), 'utf8');
     for (const requiredPhrase of [
       '31',
@@ -367,12 +502,16 @@ describe('Agent SKILL.md files & fixtures', () => {
       'get_updates',
       'other',
       'under consideration',
+      'listMedia',
+      'source=imported',
+      'post_id=null',
+      'legacy YouTube zeros',
     ]) {
       assert.ok(matrix.includes(requiredPhrase), `docs/CAPABILITY_MATRIX.md missing "${requiredPhrase}"`);
     }
   });
 
-  it('fixtures match synthetic labeling and contract constants', async () => {
+  it('fixtures match synthetic labeling, J2 validatePostPure shape, and contract constants', async () => {
     const shortFixture = JSON.parse(await readFile(join(ROOT, 'fixtures/short-too-long.json'), 'utf8'));
     const sampleWeek = JSON.parse(await readFile(join(ROOT, 'fixtures/sample-week.json'), 'utf8'));
     const expectedDemo = JSON.parse(await readFile(join(ROOT, 'fixtures/expected-demo-output.json'), 'utf8'));
@@ -383,6 +522,12 @@ describe('Agent SKILL.md files & fixtures', () => {
     }
     assert.equal(expectedDemo.simulated_offline_transcript, true);
     assert.equal(expectedDemo.steps.length, 7);
+    assert.equal(expectedDemo.steps[4].response.scheduled_at, null);
+    assert.equal(expectedDemo.steps[4].response.errors[0].field, 'media[0]');
+    assert.equal(expectedDemo.steps[4].response.targets[0].account_id, 'demo_acc_yt');
+    assert.equal(expectedDemo.steps[5].response.scheduled_at, null);
+    assert.equal(expectedDemo.steps[5].response.ready_to_schedule, false);
+    assert.equal(expectedDemo.steps[5].response.targets[0].account_id, 'demo_acc_yt');
     assert.equal(MODE_IDS.length, 10);
   });
 });

@@ -14,6 +14,116 @@ export function buildIdempotencyKey(proposal) {
 }
 
 /**
+ * Resolve the exact mode ID (e.g. `tiktok.video.inbox`) for a target entry.
+ * Returns null if platform, format, or TikTok post_mode cannot be determined.
+ * @param {Record<string, any> | undefined} target
+ * @param {Record<string, any> | undefined} validationTarget
+ * @returns {{ platform: string, format: string, modeId: string } | null}
+ */
+export function resolveTargetModeId(target, validationTarget) {
+  const platform = String(validationTarget?.platform ?? target?.platform ?? '').trim().toLowerCase();
+  const format = String(validationTarget?.format ?? target?.format ?? '').trim().toLowerCase();
+  const options = validationTarget?.options ?? target?.options ?? {};
+  if (!platform || !format) return null;
+  if (platform === 'instagram') {
+    if (['image', 'reel', 'carousel', 'story'].includes(format)) {
+      return { platform, format, modeId: `instagram.${format}` };
+    }
+    return null;
+  }
+  if (platform === 'tiktok') {
+    const postMode = String(options?.post_mode ?? '').trim().toLowerCase();
+    if (['video', 'photo'].includes(format) && ['inbox', 'direct'].includes(postMode)) {
+      return { platform, format, modeId: `tiktok.${format}.${postMode}` };
+    }
+    return null;
+  }
+  if (platform === 'youtube') {
+    if (['short', 'video'].includes(format)) {
+      return { platform, format, modeId: `youtube.${format}` };
+    }
+    return null;
+  }
+  return null;
+}
+
+/**
+ * Enforce strict handoff readiness: ONLY return `awaiting_owner_approval` when
+ * the request is authenticated (non-demo), plan/fit are open and eligible,
+ * validation passes with `ready_to_schedule: true`, and EVERY target matches
+ * an eligible ready mode (`sellable: true && available_now: true`).
+ * @param {{
+ *   plan: Record<string, any>,
+ *   fit: Record<string, any>,
+ *   validation: Record<string, any>,
+ *   proposal: Record<string, any>,
+ *   surface: string,
+ *   demo: boolean,
+ * }} ctx
+ */
+export function evaluateHandoffReadiness({ plan, fit, validation, proposal, surface, demo }) {
+  const stopReasons = [];
+
+  if (plan?.purchase_status !== 'available') {
+    stopReasons.push(`plan_purchase_status:${plan?.purchase_status ?? 'unknown'}`);
+  }
+  if (plan?.checkout_available !== true) {
+    stopReasons.push('plan_checkout_unavailable');
+  }
+  if (plan?.delivery_ready !== true) {
+    stopReasons.push('plan_delivery_not_ready');
+  }
+  if (plan?.mode === 'test') {
+    stopReasons.push('plan_mode_test_only');
+  }
+  if (Array.isArray(plan?.checkout_blockers) && plan.checkout_blockers.length > 0) {
+    stopReasons.push('plan_checkout_blockers_active');
+  }
+
+  if (fit?.verdict === 'not_yet' || fit?.can_start_for_request !== true) {
+    stopReasons.push('fit_not_ready');
+  }
+
+  if (demo === true || surface !== 'authenticated_rest') {
+    stopReasons.push('synthetic_demo_cannot_authorize_handoff');
+  }
+
+  if (validation?.valid !== true) {
+    stopReasons.push('validation_failed');
+  }
+  if (validation?.ready_to_schedule !== true) {
+    stopReasons.push('publish_intent_required');
+  }
+
+  const proposalTargets = Array.isArray(proposal?.targets) ? proposal.targets : [];
+  const validationTargets = Array.isArray(validation?.targets) ? validation.targets : [];
+  if (proposalTargets.length === 0) {
+    stopReasons.push('target_mode_unresolved');
+  } else {
+    for (let i = 0; i < proposalTargets.length; i += 1) {
+      const resolved = resolveTargetModeId(proposalTargets[i], validationTargets[i]);
+      if (!resolved) {
+        stopReasons.push('target_mode_unresolved');
+        continue;
+      }
+      const fitPlat = fit?.platforms?.[resolved.platform];
+      if (!fitPlat || fitPlat.status === 'not_yet') {
+        stopReasons.push(`target_platform_not_approved_by_fit:${resolved.platform}`);
+      }
+      const modeRec = fitPlat?.modes?.[resolved.modeId] ?? plan?.mode_evidence?.[resolved.modeId];
+      if (!(modeRec?.sellable === true && modeRec?.available_now === true)) {
+        stopReasons.push(`target_mode_not_ready:${resolved.modeId}`);
+      }
+    }
+  }
+
+  return {
+    canProceed: stopReasons.length === 0,
+    stopReasons,
+  };
+}
+
+/**
  * Read public plan state (zero auth).
  * @param {string} baseUrl
  */
@@ -107,6 +217,8 @@ export async function validateProposal(baseUrl, proposal, opts = {}) {
 /**
  * Full read-only validate-and-handoff sequence. Always stops for explicit human
  * owner approval — never creates posts, approves TikTok targets, or opens checkout.
+ * Synthetic demo runs, proposals missing publish intent, or targets that do not
+ * match an eligible ready mode ALWAYS return `stopped_not_yet`.
  * @param {{
  *   baseUrl?: string,
  *   fitInput?: { accounts: number, platforms: string[], tiktok_needs?: string, youtube_uploads_per_day?: number },
@@ -117,14 +229,13 @@ export async function validateProposal(baseUrl, proposal, opts = {}) {
 export async function runValidateAndHandoff(options = {}) {
   const baseUrl = validateBaseUrl(options.baseUrl);
   const fitInput = options.fitInput ?? {
-    accounts: 10,
-    platforms: ['instagram', 'tiktok', 'youtube'],
+    accounts: 2,
+    platforms: ['tiktok'],
     tiktok_needs: 'inbox_draft',
-    youtube_uploads_per_day: 2,
   };
   const proposal = options.proposal ?? {
     title: 'Sample 42s Short',
-    caption: 'Structured proposal waiting for explicit owner approval.',
+    caption: 'Structured synthetic proposal (never handed off from demo).',
     media: ['demo_med_vertical_42s'],
     ai_generated: false,
     targets: [
@@ -140,16 +251,18 @@ export async function runValidateAndHandoff(options = {}) {
   const fit = await evaluateBuyerFit(baseUrl, fitInput);
   const { surface, demo, validation } = await validateProposal(baseUrl, proposal, { apiToken: options.apiToken });
   const idempotency_key = buildIdempotencyKey(proposal);
-
-  const canProceed = plan.purchase_status === 'available'
-    && plan.checkout_available === true
-    && plan.delivery_ready === true
-    && fit.verdict !== 'not_yet'
-    && fit.can_start_for_request === true
-    && validation.valid === true;
+  const { canProceed, stopReasons } = evaluateHandoffReadiness({
+    plan,
+    fit,
+    validation,
+    proposal,
+    surface,
+    demo,
+  });
 
   return {
     status: canProceed ? 'awaiting_owner_approval' : 'stopped_not_yet',
+    stop_reasons: stopReasons,
     owner_approval_required: true,
     created_post: false,
     published: false,
@@ -178,7 +291,7 @@ export async function runValidateAndHandoff(options = {}) {
     },
     next_step: canProceed
       ? 'Present the validated proposal, explicit schedule time, platform mode, and idempotency_key to the owner. Wait for explicit approval before calling create_post.'
-      : 'Stop before checkout or scheduling. Resolve the reported plan, fit, or validation blockers first.',
+      : 'Stop before checkout or scheduling. Resolve the reported stop_reasons (plan, fit, demo surface, publish intent, or target mode mismatch) first.',
   };
 }
 
