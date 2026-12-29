@@ -5,9 +5,10 @@ export const USER_AGENT = `${PACKAGE_NAME}/${PACKAGE_VERSION}`;
 
 export const SUPPORTED_PLATFORMS = Object.freeze(['instagram', 'tiktok', 'youtube']);
 
+// Fit and discovery cover the full catalog. Local brief validation has three destinations.
+export const FIT_PLATFORMS = Object.freeze([...SUPPORTED_PLATFORMS, 'linkedin', 'facebook']);
+
 export const UNDER_CONSIDERATION = Object.freeze([
-  'facebook',
-  'linkedin',
   'threads',
   'bluesky',
   'pinterest',
@@ -21,7 +22,7 @@ export const FIT_UNSUPPORTED_SLUGS = Object.freeze([...UNDER_CONSIDERATION, 'oth
 
 export const CREATOR_TOOL_COUNT = 31;
 export const DEMO_TOOL_COUNT = 9;
-export const OPENAPI_OPERATION_COUNT = 60;
+export const OPENAPI_OPERATION_COUNT = 61;
 
 export const TIKTOK_NEEDS = Object.freeze([
   'inbox_draft',
@@ -41,6 +42,13 @@ export const MODE_IDS = Object.freeze([
   'tiktok.photo.direct',
   'youtube.short',
   'youtube.video',
+  'linkedin.text',
+  'linkedin.image',
+  'linkedin.video',
+  'facebook.reel',
+  'facebook.image',
+  'facebook.video',
+  'facebook.text',
 ]);
 
 export const MAX_FIT_BYTES = 4096;

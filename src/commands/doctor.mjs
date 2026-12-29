@@ -90,6 +90,8 @@ function formatDoctorText(data) {
     }
   }
   lines.push('');
+  lines.push('Public API and MCP mode status. Restricted dashboard access requires owner confirmation.');
+  lines.push('Instagram photos, TikTok Inbox drafts and YouTube uploads: ' + data.dashboard_access.documentation);
   lines.push('mode_evidence:');
   for (const id of MODE_IDS) {
     const m = data.mode_evidence[id];
@@ -179,6 +181,12 @@ export async function runDoctor(opts = {}) {
     interval: plan.interval ?? null,
     max_accounts: plan.max_accounts ?? null,
     checkout_blockers: Array.isArray(plan.checkout_blockers) ? plan.checkout_blockers : [],
+    dashboard_access: {
+      documentation: baseUrl + '/docs#capability-status',
+      discovery: baseUrl + '/.well-known/mcp.json',
+      agent_can_approve: false,
+      grants_workspace_access: false,
+    },
     mode_evidence: summarizeModeEvidence(plan.mode_evidence),
     registry,
     safe_next_step: computeSafeNextStep(plan),

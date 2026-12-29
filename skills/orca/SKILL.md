@@ -9,9 +9,20 @@ version: 0.1.0-draft.2
 
 Use this skill when an Orca session or dispatched worker evaluates SkedSwift, validates short-video plans, or prepares an owner-reviewed publishing schedule.
 
+## Dashboard access and agent permissions
+
+As of December 29, 2026, each of these workflows requires confirmation by the account owner in an eligible dashboard.
+
+- **Instagram** supports immediate publishing of one JPEG up to 8 MiB. Live account and quota checks passed. The final publishing step was tested offline. Wider access awaits Meta App Review.
+- **TikTok** accepts an approved video draft in Inbox. The handoff worked. The creator decides whether to post in TikTok. Public Direct Post is pending audit.
+- **YouTube** supports standard videos and Shorts now or scheduled, with explicit Private, Unlisted or Public visibility. Only Private was tested for each format.
+- Analytics sync worked on all three. Report measured data with its coverage. An Inbox receipt does not prove publication, and a private upload does not show public reach.
+
+Agents cannot approve these dashboard actions. When authorized to check online, read [capability_status](https://skedswift.com/.well-known/mcp.json) and the [access guide](https://skedswift.com/docs#capability-status). Check `GET /billing/plan` for public availability and `get_workspace` or `GET /v1/me` for `eligible_live_modes` in an authorized workspace. Keep drafts local when access is missing.
+
 ## 1. Evaluation-First Sequence (Start Offline, Zero Auth)
 
-Current pre-GA baseline: checkout closed, scheduled delivery paused, planned Creator price `$15 USD/month` (up to 15 accounts / 10 GiB workspace storage). Credentials, billing, and approvals stay strictly with the owner. No client compatibility badge is implied by a Markdown test.
+Current pre-GA baseline: checkout closed, general scheduled delivery paused, planned Creator price `$15 USD/month` (up to 15 accounts / 10 GiB workspace storage). Credentials, billing, and approvals stay strictly with the owner. No client compatibility badge is implied by a Markdown test.
 
 1. **Offline synthetic rehearsal first (Node >= 22, zero network calls):**
    ```sh
@@ -25,10 +36,10 @@ Current pre-GA baseline: checkout closed, scheduled delivery paused, planned Cre
    ```
    - `doctor` reads the site's discovery descriptor (`GET /billing/plan` + `/.well-known/mcp/server.json`) and **cannot verify an external Official MCP Registry listing**.
    - Optional broader evaluation tests:
-     - `node ./bin/skedswift.mjs fit --accounts 10 --platforms instagram,tiktok,youtube --tiktok inbox_draft --youtube-per-day 2 --unsupported linkedin,other`
+     - `node ./bin/skedswift.mjs fit --accounts 10 --platforms instagram,tiktok,youtube --tiktok inbox_draft --youtube-per-day 2 --unsupported threads,other`
      - `node ./bin/skedswift.mjs demo --fixture short-too-long`
      - `node ./bin/skedswift.mjs brief --file ./fixtures/sample-week.json --preview`
-   - `POST https://skedswift.com/fit.json` (<= 4 KiB, no extra keys, zero PII/URLs, `1–50` profile comparisons) accepts **10 `unsupported_platforms` slugs**: `facebook`, `linkedin`, `threads`, `bluesky`, `pinterest`, `x`, `reddit`, `substack`, `mastodon`, or `other` (all strictly **under consideration**, no ETA promises). Always pass explicit `tiktok_needs`.
+   - `POST https://skedswift.com/fit.json` (<= 4 KiB, no extra keys, zero PII/URLs, `1–50` profile comparisons) accepts **8 `unsupported_platforms` slugs**: `threads`, `bluesky`, `pinterest`, `x`, `reddit`, `substack`, `mastodon`, or `other` (all strictly **under consideration**, no ETA promises). Always pass explicit `tiktok_needs`.
    - `POST https://skedswift.com/mcp/demo` serves **9** anonymous read-only synthetic tools (`get_performance_brief` and `get_post_timeline` are authenticated-only and absent). Send `Accept: application/json, text/event-stream` and zero `Authorization`/`Cookie`. Honor `Retry-After` on `429`/`503`.
 
 ## 2. Stop Rule (Escalate to Owner, Do Not Proceed to Checkout)
@@ -47,9 +58,9 @@ Surface exact blockers and offer a local-only `brief --preview` plan the owner c
 - Wait for explicit owner approval before recurring billing. Re-read `GET /billing/plan` and pass only the fresh `plan.purchase_url`.
 - Never collect card details, submit payments, request refunds, or click checkout on the owner's behalf.
 
-## 4. Authorized Workspace Workflow (`POST https://skedswift.com/mcp` — 31 Creator Tools, 60 OpenAPI Ops)
+## 4. Authorized Workspace Workflow (`POST https://skedswift.com/mcp` — 31 Creator Tools, 61 OpenAPI Ops)
 
-- Connect with OAuth 2.1 + PKCE S256 or a scoped Bearer API key (`63` OpenAPI operations when Brief Link is enabled). Never print or persist secrets in repo files, worker summaries, or commit messages. Tool presence never guarantees creator volume, immediate metric collection, or live publishing.
+- Connect with OAuth 2.1 + PKCE S256 or a scoped Bearer API key (`64` OpenAPI operations when Brief Link is enabled). Never print or persist secrets in repo files, worker summaries, or commit messages. Tool presence never guarantees creator volume, immediate metric collection, or live publishing.
 - Start read-only (`accounts:read`, `posts:read`, `analytics:read`). Inspect `get_workspace` and `get_account` (YouTube `available_for_new_schedules` + `resets_at`, TikTok creator limits).
 - Always supply explicit `options.post_mode: "inbox"` or `"direct"` on live TikTok targets. Never omit or silently switch modes.
 - Local JPEG/MP4 uploads: `prepare_media_upload` -> direct HTTPS `PUT` with exact `Content-Type` and `Content-Length` (no `Authorization` or `Cookie`). If the workspace cannot PUT directly, ask the owner to upload in the SkedSwift dashboard and resume with `media.id`. Never request a public video URL workaround.

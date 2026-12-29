@@ -4,7 +4,7 @@
 
 ## 1. Closed Plan or Paused Delivery
 
-- **Symptom:** `purchase_status` is `"closed"` or `"test_only"`, `checkout_available` is `false`, `delivery_ready` is `false`, `configured_delivery_mode` is `"paused"`, or `checkout_blockers` is non-empty. (Current pre-GA baseline: closed checkout, paused delivery, planned Creator launch price `$15 USD/month`, up to 15 accounts / 10 GiB workspace storage.)
+- **Symptom:** `purchase_status` is `"closed"` or `"test_only"`, `checkout_available` is `false`, `delivery_ready` is `false`, `configured_delivery_mode` is `"paused"`, or `checkout_blockers` is non-empty. (Current pre-GA baseline: closed checkout, paused general delivery, planned Creator launch price `$15 USD/month`, up to 15 accounts / 10 GiB workspace storage.)
 - **Recovery:**
   1. Stop immediately before checkout or promising a posting time, creator volume, immediate metric collection, or live publishing.
   2. Report exact `checkout_blockers` and `mode_evidence` status.
@@ -20,13 +20,15 @@
   3. For `403`: inspect `get_workspace` scopes. Request only the minimum required scope from the owner (e.g., `posts:read` for validation or `get_post_timeline`, `analytics:read` for `get_performance_brief` with `include_excerpts: false`, `posts:read` in addition to `analytics:read` only when `include_excerpts: true`, `accounts:connect` explicitly for connect links). Route owner-only actions (TikTok approvals, disconnects, webhooks, key revocation, billing) to the dashboard.
   4. For `get_post_timeline` returning `404`: the endpoint fails closed when any current target or moved account falls outside the credential's authorized brand scope — ask the owner to check the post in the dashboard or grant the required brand scope.
 
+If an owner sees an Instagram photo, TikTok Inbox or YouTube action while general delivery is paused, read the [dashboard access guide](https://skedswift.com/docs#capability-status). A restricted dashboard action requires per-item owner confirmation. Leave the item as a draft and never retry through another destination.
+
 ## 3. Missing or Unsupported Platform
 
-- **Symptom:** Request includes any of the **10 allowlisted `unsupported_platforms` slugs**: `facebook`, `linkedin`, `threads`, `bluesky`, `pinterest`, `x`, `reddit`, `substack`, `mastodon`, or `other`.
+- **Symptom:** Request includes any of the **8 allowlisted `unsupported_platforms` slugs**: `threads`, `bluesky`, `pinterest`, `x`, `reddit`, `substack`, `mastodon`, or `other`.
 - **Recovery:**
   1. Pass those slugs in `unsupported_platforms` (`--unsupported`) on `POST /fit.json`.
   2. Do **not** silently drop an unsupported network to report a partial `"fit"`.
-  3. State clearly that SkedSwift supports Instagram, TikTok, and YouTube only (subject to per-mode `sellable` proof), and that the other listed networks are strictly **under consideration** with no connection or publishing path and no release dates promised. Surface returned alternatives when `fresh === true`.
+  3. Pass LinkedIn and Facebook under `platforms` for evaluation. Their catalog entries cover member profiles and Pages. Check exact availability for every mode. Surface returned alternatives only when `fresh === true`.
 
 ## 4. Upload, Format, or Storage Failure (`409` / `410` / `413` / `415`)
 

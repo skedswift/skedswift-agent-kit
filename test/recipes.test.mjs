@@ -488,12 +488,18 @@ describe('Agent SKILL.md files & fixtures', () => {
     });
   }
 
-  it('docs/CAPABILITY_MATRIX.md matches live 31-tool / 60-op / 9-demo / 10-slug / J2 analytics contract', async () => {
+  it('docs/CAPABILITY_MATRIX.md matches live 31-tool / 61-op / 9-demo / 8-slug / J2 analytics contract', async () => {
     const matrix = await readFile(join(ROOT, 'docs/CAPABILITY_MATRIX.md'), 'utf8');
     for (const requiredPhrase of [
       '31',
-      '60',
-      '63',
+      '61',
+      '64',
+      'one JPEG',
+      'tested offline',
+      'live Inbox handoff',
+      'private upload tests',
+      'eligible_live_modes',
+      'controlled_dashboard_and_internal_milestones',
       '9',
       'get_performance_brief',
       'get_post_timeline',
@@ -528,6 +534,6 @@ describe('Agent SKILL.md files & fixtures', () => {
     assert.equal(expectedDemo.steps[5].response.scheduled_at, null);
     assert.equal(expectedDemo.steps[5].response.ready_to_schedule, false);
     assert.equal(expectedDemo.steps[5].response.targets[0].account_id, 'demo_acc_yt');
-    assert.equal(MODE_IDS.length, 10);
+    assert.equal(MODE_IDS.length, 17);
   });
 });

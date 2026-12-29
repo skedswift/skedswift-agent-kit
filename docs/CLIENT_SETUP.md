@@ -4,10 +4,21 @@ SkedSwift exposes two remote MCP endpoints and a REST API:
 
 - **Anonymous public demo (read-only, synthetic, 9 tools):** `POST https://skedswift.com/mcp/demo` (`get_performance_brief` and `get_post_timeline` are absent / authenticated-only)
 - **Authenticated workspace MCP (Streamable HTTP, OAuth 2.1 + PKCE S256 + DCR or scoped Bearer API key, 31 Creator tools + 2 resources + 2 prompts):** `POST https://skedswift.com/mcp`
-- **REST OpenAPI 3.1 (`60` operations; `63` when Brief Link is enabled):** `GET https://skedswift.com/openapi.json`
+- **REST OpenAPI 3.1 (`61` operations; `64` when Brief Link is enabled):** `GET https://skedswift.com/openapi.json`
 
-> **Pre-GA status:** New paid checkout is currently **closed** and scheduled delivery is **paused** (planned Creator price **$15 USD/month**, up to 15 accounts / 10 GiB workspace storage). Tool presence never implies guaranteed volume, immediate metric collection, or live publishing. Re-check `GET https://skedswift.com/billing/plan` before initiating any owner handoff.
->
+> **Pre-GA status:** New paid checkout is currently **closed** and general scheduled delivery is **paused** (planned Creator price **$15 USD/month**, up to 15 accounts / 10 GiB workspace storage). Tool presence never implies guaranteed volume, immediate metric collection, or live publishing. Re-check `GET https://skedswift.com/billing/plan` before initiating any owner handoff.
+
+## Dashboard access and agent permissions
+
+As of December 29, 2026, each of these workflows requires confirmation by the account owner in an eligible dashboard.
+
+- **Instagram** supports immediate publishing of one JPEG up to 8 MiB. Live account and quota checks passed. The final publishing step was tested offline. Wider access awaits Meta App Review.
+- **TikTok** accepts an approved video draft in Inbox. The handoff worked. The creator decides whether to post in TikTok. Public Direct Post is pending audit.
+- **YouTube** supports standard videos and Shorts now or scheduled, with explicit Private, Unlisted or Public visibility. Only Private was tested for each format.
+- Analytics sync worked on all three. Report measured data with its coverage. An Inbox receipt does not prove publication, and a private upload does not show public reach.
+
+Agents cannot approve these dashboard actions. When authorized to check online, read [capability_status](https://skedswift.com/.well-known/mcp.json) and the [access guide](https://skedswift.com/docs#capability-status). Check `GET /billing/plan` for public availability and `get_workspace` or `GET /v1/me` for `eligible_live_modes` in an authorized workspace. Keep drafts local when access is missing.
+
 > **Truthfulness standard:** A configuration snippet or Markdown test never implies a client compatibility badge or end-to-end OAuth verification. Always separate a **remote URL recipe (end-to-end OAuth verification pending)** from **verified end-to-end** status. Credentials, billing, and approvals stay strictly with the owner.
 
 ## Evaluation-First Sequence (Start Offline)
@@ -26,7 +37,7 @@ SkedSwift exposes two remote MCP endpoints and a REST API:
 3. **Optional broader evaluation tests:**
    ```sh
    node ./bin/skedswift.mjs fit --accounts 10 --platforms instagram,tiktok,youtube --tiktok inbox_draft --youtube-per-day 2
-   node ./bin/skedswift.mjs fit --accounts 10 --platforms instagram,tiktok,youtube --tiktok inbox_draft --unsupported linkedin,other
+   node ./bin/skedswift.mjs fit --accounts 10 --platforms instagram,tiktok,youtube --tiktok inbox_draft --unsupported threads,other
    node ./bin/skedswift.mjs demo --fixture short-too-long
    node ./bin/skedswift.mjs brief --file ./fixtures/sample-week.json --preview
    ```

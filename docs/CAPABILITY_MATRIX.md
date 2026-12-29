@@ -2,14 +2,26 @@
 
 This matrix reflects SkedSwift's public contract (`GET /billing/plan`, `POST /fit.json`, `GET /openapi.json`, `GET /v1/platforms`, `POST /mcp`, and `POST /mcp/demo`). Live availability for every mode is always governed by `plan.mode_evidence` at evaluation time — never assume a format is sellable without checking `sellable: true` and `available_now: true`.
 
-> **Current pre-GA status:** New paid checkout is **closed** (`purchase_status: "closed"`), scheduled delivery is **paused** (`configured_delivery_mode: "paused"`), and the planned Creator launch price is **$15 USD/month** for up to **15 connected accounts** and **10 GiB** workspace storage. Tool presence never implies guaranteed creator volume, immediate metric collection, or live publishing availability. Always re-read `GET /billing/plan` live before recommending action.
+> **Current pre-GA status:** New paid checkout is **closed** (`purchase_status: "closed"`), general scheduled delivery is **paused** (`configured_delivery_mode: "paused"`), and the planned Creator launch price is **$15 USD/month** for up to **15 connected accounts** and **10 GiB** workspace storage. Tool presence never implies guaranteed creator volume, immediate metric collection, or live publishing availability. Always re-read `GET /billing/plan` live before recommending action.
+
+## What the account owner can confirm
+
+SkedSwift rolled out three dashboard workflows to a limited set of connected accounts. Each item needs owner confirmation. These results were checked on December 29, 2026.
+
+| Destination | What the owner can do | What the tests established |
+|---|---|---|
+| Instagram professional account | Review one JPEG up to 8 MiB, its caption and the destination, then publish immediately. | Live profile, quota and analytics checks passed. The final publish step was tested offline. Meta App Review is pending for wider access. |
+| TikTok Inbox | Approve one video draft for transfer. The creator finishes editing and chooses whether to post in TikTok. | The live Inbox handoff and analytics sync worked. The separate public Direct Post audit is pending. |
+| YouTube | Upload a standard video or Short now or schedule it. Choose Private, Unlisted or Public for each item. | Both formats passed private upload tests. Public and unlisted delivery remain untested. Channel and video analytics sync worked. |
+
+Agents can help prepare drafts and check media. They cannot approve these dashboard actions. Check [current access](https://skedswift.com/docs#capability-status) and [machine-readable status](https://skedswift.com/.well-known/mcp.json). Read `capability_status.controlled_dashboard_and_internal_milestones` separately from the public plan. An owner’s dashboard access grants no API permissions.
 
 ## API & MCP Surface Summary
 
 | Surface | Count | Auth & Notes |
 |---|---:|---|
 | Authenticated Creator MCP tools (`POST /mcp`) | **31** | OAuth 2.1 + PKCE S256 + DCR, or scoped Bearer API key (20 read-only, 10 non-destructive writes, 1 destructive `cancel_post`, 3 `openWorldHint: true`, longest name 25 chars; plus **2 resources** and **2 prompts**) |
-| OpenAPI 3.1 operations (`GET /openapi.json`) | **60** | Default Brief Link off; **63** operations when Brief Link is enabled |
+| OpenAPI 3.1 operations (`GET /openapi.json`) | **61** | Default Brief Link off; **64** operations when Brief Link is enabled |
 | Public anonymous demo tools (`POST /mcp/demo`) | **9** | Zero auth, synthetic `demo_*` fixtures only (`get_workspace`, `get_platform_capabilities`, `list_accounts`, `get_account`, `list_media`, `get_account_analytics`, `query_analytics`, `get_top_posts`, `validate_post`) |
 | Authenticated-only diagnostics | **2** | `get_performance_brief` and `get_post_timeline` are **authenticated-only** and **absent** from `/mcp/demo` |
 
@@ -48,7 +60,9 @@ This matrix reflects SkedSwift's public contract (`GET /billing/plan`, `POST /fi
 - **Contract:** read-only per-target delivery evidence built strictly from stored SkedSwift records (zero provider calls or mutations), with **10 delivery states** (`publish_state_unknown`, `canceled`, `failed`, `inbox_awaiting_creator`, `private_published`, `published_permalink_recorded`, `submitted`, `needs_approval`, `approved_waiting`, `queued`), **11 recovery codes**, `historical_gap`, and `truncated`.
 - **Mandatory `evidence_limits` disclaimer:** always surface `evidence_limits` — an Inbox handoff requires finishing inside TikTok, and a provider upload ID, permalink, or HTTP 200 alone does not prove independent public reach or moderation clearance. Missing history is marked `historical_gap`.
 
-## Supported Destinations & Mode IDs (10 Modes)
+## Public API catalog (17 modes)
+
+Read `plan.mode_evidence` for current availability. The tables below describe format checks and conditional API behavior. They do not give an agent access to the dashboard workflows above. Before any delivery, confirm intent, access, `available_now`, and the exact `eligible_live_modes` in `get_workspace` or `GET /v1/me`.
 
 | Mode ID | Platform | Format | Delivery Model | Allowed Audience Values | Human Step Required | Default Pre-Proof Status |
 |---|---|---|---|---|---|---|
@@ -63,12 +77,17 @@ This matrix reflects SkedSwift's public contract (`GET /billing/plan`, `POST /fi
 | `youtube.short` | YouTube | `short` (<= 180s, vertical or square) | Scheduled API upload | `private_only`, `public` | No (requires explicit `title`, `privacy_status`, `made_for_kids`) | `pending` |
 | `youtube.video` | YouTube | `video` | Scheduled API upload | `private_only`, `public` | No (requires explicit `title`, `privacy_status`, `made_for_kids`) | `pending` |
 
-## Networks Under Consideration (10 `unsupported_platforms` Slugs)
+The remaining seven modes support validation. Live delivery requires separate configuration and verification.
 
-Pass any of these **10 slugs** via `unsupported_platforms` in `POST /fit.json` (or `--unsupported` in the CLI). All are strictly **under consideration** only — none have a connection or publishing path today, and no release dates are promised. (On `GET /v1/platforms`, `coming_soon` is retained solely as a deprecated wire-compatibility alias for `under_consideration`.)
+| Destination | Mode IDs |
+|---|---|
+| LinkedIn member profile | `linkedin.text`, `linkedin.image`, `linkedin.video` |
+| Facebook Page | `facebook.reel`, `facebook.image`, `facebook.video`, `facebook.text` |
 
-- `facebook`
-- `linkedin`
+## Networks Under Consideration (8 `unsupported_platforms` Slugs)
+
+Pass any of these **8 slugs** via `unsupported_platforms` in `POST /fit.json` (or `--unsupported` in the CLI). All are strictly **under consideration** only — none have a connection or publishing path today, and no release dates are promised. (On `GET /v1/platforms`, `coming_soon` is retained solely as a deprecated wire-compatibility alias for `under_consideration`.)
+
 - `threads`
 - `bluesky`
 - `pinterest`
@@ -111,6 +130,7 @@ Pass any of these **10 slugs** via `unsupported_platforms` in `POST /fit.json` (
 - Disconnecting social accounts
 - Creating, listing, or revoking API keys or OAuth app grants
 - Managing outgoing webhooks
+- Confirming Instagram photos, TikTok Inbox videos and YouTube uploads in the limited dashboard rollout
 - Approving or rejecting TikTok targets (`needs_approval`)
 - Forcing retry of an uncertain/ambiguous publish submission (`publish_state_unknown`)
 

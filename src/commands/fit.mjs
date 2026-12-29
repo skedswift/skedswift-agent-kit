@@ -1,7 +1,7 @@
-import { FIT_UNSUPPORTED_SLUGS, MAX_FIT_BYTES, SUPPORTED_PLATFORMS, TIKTOK_NEEDS, UNDER_CONSIDERATION } from '../constants.mjs';
+import { FIT_UNSUPPORTED_SLUGS, MAX_FIT_BYTES, FIT_PLATFORMS, TIKTOK_NEEDS, UNDER_CONSIDERATION } from '../constants.mjs';
 import { safeFetch, validateBaseUrl } from '../http.mjs';
 
-const SUPPORTED_SET = new Set(SUPPORTED_PLATFORMS);
+const SUPPORTED_SET = new Set(FIT_PLATFORMS);
 const UNSUPPORTED_SET = new Set(FIT_UNSUPPORTED_SLUGS);
 const TIKTOK_SET = new Set(TIKTOK_NEEDS);
 
@@ -49,7 +49,7 @@ export function buildFitPayload(opts) {
       if (UNSUPPORTED_SET.has(p)) {
         throw new Error(`"${p}" is not supported by SkedSwift. Pass it with --unsupported ${p} instead of --platforms.`);
       }
-      throw new Error(`Unknown platform "${p}". Supported platforms: ${SUPPORTED_PLATFORMS.join(', ')}.`);
+      throw new Error(`Unknown platform "${p}". Supported platforms: ${FIT_PLATFORMS.join(', ')}.`);
     }
   }
 

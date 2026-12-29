@@ -12,10 +12,15 @@ Usage:
                 [--tiktok inbox_draft|private_direct|public_direct|public_auto_post]
                 [--youtube-per-day <n>] [--requires-self-hosting] [--requires-free-plan]
                 [--base-url <url>] [--json]
-                (--unsupported accepts 10 slugs: facebook,linkedin,threads,bluesky,pinterest,x,reddit,substack,mastodon,other;
+                (--platforms accepts instagram,tiktok,youtube,linkedin,facebook)
+                (--unsupported accepts 8 slugs: threads,bluesky,pinterest,x,reddit,substack,mastodon,other;
                  dated price comparisons cover 1-50 profiles)
   skedswift demo [--fixture short-too-long] [--base-url <url>] [--offline] [--json]
   skedswift brief --file <week.json> [--preview] [--json]
+
+Dashboard access:
+  Owners confirm individual Instagram photos, TikTok Inbox drafts and YouTube uploads.
+  The CLI cannot approve or send them. See https://skedswift.com/docs#capability-status
 
 Guardrails:
   - Defaults to https://skedswift.com. Rejects non-HTTPS except literal http://127.0.0.1 / http://localhost.

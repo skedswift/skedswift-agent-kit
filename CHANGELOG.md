@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased · December 29, 2026
+
+- Documented owner confirmation and the live and offline checks for Instagram photos, TikTok Inbox and YouTube, including all four agent skills.
+- Updated read-only discovery and fit examples for 17 modes and 61 default OpenAPI operations. Local draft previews still cover three destinations.
+
 ## 0.1.0-draft.2 — 2026-12-28 (Public Contract Sync: 31 Creator MCP Tools)
 
 - **Tool & API parity:** updated all docs, capability matrix, benchmark prompts, n8n README, and all 4 `SKILL.md` files to reflect **31 Creator MCP tools** (+ 2 resources, 2 prompts), **60 OpenAPI 3.1 operations** (default Brief Link off; **63** when Brief Link is enabled), and **9 public anonymous demo tools** on `POST /mcp/demo` (`get_performance_brief` and `get_post_timeline` are authenticated-only and absent from `/mcp/demo`).

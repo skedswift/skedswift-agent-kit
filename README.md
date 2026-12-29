@@ -1,6 +1,18 @@
 # skedswift-agent-kit (Draft)
 
-> **Status: Draft (`"private": true`).** This repository is a standalone, zero-secret, zero-dependency companion kit for evaluating [SkedSwift](https://skedswift.com) without an account, API key, or live write. Current public status is pre-GA: new paid checkout is **closed**, scheduled delivery is **paused**, and the planned Creator launch price is **$15 USD/month** (up to 15 accounts / 10 GiB workspace storage). The npm package name `skedswift-agent-kit` is not claimed as published yet — run commands locally with `node ./bin/skedswift.mjs` until an authorized package release occurs. Credentials, billing, card handling, and TikTok approvals stay strictly with the workspace owner.
+> **Status: Draft (`"private": true`).** This repository is a standalone, zero-secret, zero-dependency companion kit for evaluating [SkedSwift](https://skedswift.com) without an account, API key, or live write. Current public status is pre-GA: new paid checkout is **closed**, general scheduled delivery is **paused**, and the planned Creator launch price is **$15 USD/month** (up to 15 accounts / 10 GiB workspace storage). The npm package name `skedswift-agent-kit` is not claimed as published yet — run commands locally with `node ./bin/skedswift.mjs` until an authorized package release occurs. Credentials, billing, card handling, and dashboard approvals stay strictly with the workspace owner.
+
+## What the account owner can confirm
+
+SkedSwift rolled out three dashboard workflows to a limited set of connected accounts. Each item needs owner confirmation. These results were checked on December 29, 2026.
+
+| Destination | What the owner can do | What the tests established |
+|---|---|---|
+| Instagram professional account | Review one JPEG up to 8 MiB, its caption and the destination, then publish immediately. | Live profile, quota and analytics checks passed. The final publish step was tested offline. Meta App Review is pending for wider access. |
+| TikTok Inbox | Approve one video draft for transfer. The creator finishes editing and chooses whether to post in TikTok. | The live Inbox handoff and analytics sync worked. The separate public Direct Post audit is pending. |
+| YouTube | Upload a standard video or Short now or schedule it. Choose Private, Unlisted or Public for each item. | Both formats passed private upload tests. Public and unlisted delivery remain untested. Channel and video analytics sync worked. |
+
+Agents can help prepare drafts and check media. They cannot approve these dashboard actions. Check [current access](https://skedswift.com/docs#capability-status) and [machine-readable status](https://skedswift.com/.well-known/mcp.json). Read `capability_status.controlled_dashboard_and_internal_milestones` separately from the public plan. An owner’s dashboard access grants no API permissions.
 
 ## Evaluation-First Quickstart (Node >= 22, Zero Dependencies)
 
@@ -18,7 +30,7 @@ node ./bin/skedswift.mjs fit --accounts 2 --platforms tiktok --tiktok inbox_draf
 # 3. Stop cleanly whenever plan/fit reports closed, unavailable, or unfit.
 # Optional broader evaluation tests:
 node ./bin/skedswift.mjs fit --accounts 10 --platforms instagram,tiktok,youtube --tiktok inbox_draft --youtube-per-day 2
-node ./bin/skedswift.mjs fit --accounts 10 --platforms instagram,tiktok,youtube --tiktok inbox_draft --unsupported linkedin,other
+node ./bin/skedswift.mjs fit --accounts 10 --platforms instagram,tiktok,youtube --tiktok inbox_draft --unsupported threads,other
 node ./bin/skedswift.mjs demo --fixture short-too-long
 node ./bin/skedswift.mjs brief --file ./fixtures/sample-week.json --preview
 ```
@@ -28,9 +40,10 @@ All commands accept `--json`. Networked commands accept `--base-url <url>` (defa
 ## Public Contract Surface
 
 - **31 Creator MCP tools** (plus 2 resources and 2 prompts) on `POST https://skedswift.com/mcp` (OAuth 2.1 + PKCE S256 + DCR, or scoped Bearer API key). Tool presence never implies guaranteed creator volume, immediate metric collection, or live publishing availability — every operation is gated by permissions, entitlement, and mode availability.
-- **60 OpenAPI 3.1 operations** (default Brief Link off; **63** when Brief Link is enabled) at `GET https://skedswift.com/openapi.json`.
+- **61 OpenAPI 3.1 operations** (default Brief Link off; **64** when Brief Link is enabled) at `GET https://skedswift.com/openapi.json`.
 - **9 public anonymous demo tools** on `POST https://skedswift.com/mcp/demo` (synthetic fixtures only; `get_performance_brief` and `get_post_timeline` are authenticated-only and absent from `/mcp/demo`).
-- **10 allowlisted `unsupported_platforms` slugs** on `POST /fit.json` (`facebook`, `linkedin`, `threads`, `bluesky`, `pinterest`, `x`, `reddit`, `substack`, `mastodon`, plus `other`), all strictly `"under consideration"` with no connection or publishing path and no release-date promises.
+- The public catalog covers 17 modes on five platforms. `fit` also recognizes LinkedIn member profiles and Facebook Pages for evaluation. The local brief preview covers Instagram, TikTok and YouTube.
+- **8 allowlisted `unsupported_platforms` slugs** on `POST /fit.json` (`threads`, `bluesky`, `pinterest`, `x`, `reddit`, `substack`, `mastodon`, plus `other`), all strictly `"under consideration"` with no connection or publishing path and no release-date promises.
 - **Synced analytics & YouTube import boundaries:** `get_post_analytics` normalizes unverified legacy YouTube zeros to `null` (verified measured zero stays `0`); `refresh_post_analytics` queues eligible refreshes on a 5-min cooldown (queue ack during pause does not promise immediate collection); `get_account_analytics` and `query_analytics` expose applicable YouTube sync coverage/availability; `get_top_posts` ranks eligible stored published or public imported rows excluding null selected metrics. YouTube `listMedia` reads the uploads playlist (up to 50 raw entries requested by the worker; public dated videos imported as `video` incl. Shorts; restricted/unavailable excluded; optional Analytics v2 reports). `source=imported` (`post_id=null`) stays separate from SkedSwift publications, and TikTok Inbox is excluded from `get_performance_brief`.
 
 ## What Is Inside

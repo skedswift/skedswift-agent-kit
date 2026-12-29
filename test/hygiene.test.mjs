@@ -120,11 +120,11 @@ describe('Repository hygiene & truthfulness scan', () => {
     }
   });
 
-  it('locks public contract constants (31 tools, 60 OpenAPI ops, 9 demo tools, 10 unsupported slugs including other)', () => {
+  it('locks public contract constants (31 tools, 61 OpenAPI ops, 9 demo tools, 8 unsupported slugs including other)', () => {
     assert.equal(CREATOR_TOOL_COUNT, 31);
-    assert.equal(OPENAPI_OPERATION_COUNT, 60);
+    assert.equal(OPENAPI_OPERATION_COUNT, 61);
     assert.equal(DEMO_TOOL_COUNT, 9);
-    assert.equal(FIT_UNSUPPORTED_SLUGS.length, 10);
+    assert.equal(FIT_UNSUPPORTED_SLUGS.length, 8);
     assert.ok(FIT_UNSUPPORTED_SLUGS.includes('other'));
   });
 });

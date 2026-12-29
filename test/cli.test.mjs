@@ -487,7 +487,7 @@ describe('URL guardrails', () => {
 });
 
 describe('skedswift doctor', () => {
-  it('reports closed/paused state, all 10 mode_evidence entries, blockers, and registry', async () => {
+  it('reports closed/paused state, all 17 mode_evidence entries, blockers, and registry', async () => {
     const { server, baseUrl, state } = await startMockServer();
     try {
       const res = await runCli(['doctor', '--base-url', baseUrl, '--json']);
@@ -497,7 +497,10 @@ describe('skedswift doctor', () => {
       assert.equal(data.purchase_status, 'closed');
       assert.equal(data.delivery_ready, false);
       assert.equal(data.checkout_blockers.length, 1);
-      assert.equal(Object.keys(data.mode_evidence).length, 10);
+      assert.equal(Object.keys(data.mode_evidence).length, 17);
+      assert.equal(data.dashboard_access.agent_can_approve, false);
+      assert.equal(data.dashboard_access.grants_workspace_access, false);
+      assert.equal(data.dashboard_access.discovery, baseUrl + '/.well-known/mcp.json');
       assert.equal(data.registry.ok, true);
       assert.equal(data.registry.name, 'com.skedswift/skedswift');
       assert.equal(data.safe_next_step.action, 'stop_before_checkout');
@@ -605,15 +608,18 @@ describe('skedswift fit', () => {
         'fit',
         '--accounts', '10',
         '--platforms', 'instagram',
-        '--unsupported', 'linkedin,x',
+        '--unsupported', 'threads,x',
         '--base-url', baseUrl,
       ]);
       assert.equal(res.exitCode, 0);
       assert.match(res.stdout, /SUPPRESSED/);
-      assert.match(res.stdout, /linkedin: status=not_yet/);
+      assert.match(res.stdout, /threads: status=not_yet/);
       assert.match(res.stdout, /x: status=not_yet/);
       assert.doesNotMatch(res.stdout, /saves \$/);
 
+      const catalog = await runCli(['fit', '--accounts', '2', '--platforms', 'linkedin,facebook', '--base-url', baseUrl]);
+      assert.equal(catalog.exitCode, 0);
+      assert.deepEqual(state.lastFitBody.platforms, ['linkedin','facebook']);
       const badRes = await runCli([
         'fit',
         '--accounts', '5',
@@ -636,24 +642,24 @@ describe('skedswift fit', () => {
         '--accounts', '10',
         '--platforms', 'instagram,tiktok,youtube',
         '--tiktok', 'inbox_draft',
-        '--unsupported', 'linkedin,other',
+        '--unsupported', 'threads,other',
         '--base-url', baseUrl,
         '--json',
       ]);
       assert.equal(jsonRes.exitCode, 0);
-      assert.deepEqual(state.lastFitBody.unsupported_platforms, ['linkedin', 'other']);
+      assert.deepEqual(state.lastFitBody.unsupported_platforms, ['threads', 'other']);
       const data = JSON.parse(jsonRes.stdout);
       assert.equal(data.evaluated_at, '2026-12-28T00:00:00.000Z');
       assert.equal(data.competitor_prices_checked_at, '2026-12-27');
       assert.equal(Array.isArray(data.under_consideration), true);
-      assert.equal(data.under_consideration.length, 9);
+      assert.equal(data.under_consideration.length, 7);
       assert.equal(data.platforms.other.status, 'not_yet');
 
       const textRes = await runCli([
         'fit',
         '--accounts', '16',
         '--platforms', 'instagram',
-        '--unsupported', 'linkedin,other',
+        '--unsupported', 'threads,other',
         '--base-url', baseUrl,
       ]);
       assert.equal(textRes.exitCode, 0);
