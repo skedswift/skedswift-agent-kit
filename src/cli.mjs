@@ -11,7 +11,8 @@ Usage:
   skedswift fit --accounts <n> [--platforms <csv>] [--unsupported <csv>]
                 [--tiktok inbox_draft|private_direct|public_direct|public_auto_post]
                 [--youtube-per-day <n>] [--requires-self-hosting] [--requires-free-plan]
-                [--base-url <url>] [--json]
+                [--base-url <url>] [--owner] [--json]
+                (--owner prints one owner-facing next step and never opens a link)
                 (--platforms accepts instagram,tiktok,youtube,linkedin,facebook)
                 (--unsupported accepts 8 slugs: threads,bluesky,pinterest,x,reddit,substack,mastodon,other;
                  dated price comparisons cover 1-50 profiles)
@@ -45,6 +46,7 @@ const BOOLEAN_FLAGS = new Set([
   '--preview',
   '--requires-self-hosting',
   '--requires-free-plan',
+  '--owner',
   '--help',
   '-h',
   '--version',
@@ -107,6 +109,7 @@ export async function runCli(argv) {
 
   try {
     let result;
+    if (flags['--owner'] && command !== 'fit') throw new Error('--owner applies only to fit.');
     if (command === 'doctor') {
       result = await runDoctor({
         baseUrl: flags['--base-url'],
@@ -121,6 +124,7 @@ export async function runCli(argv) {
         youtubePerDay: flags['--youtube-per-day'],
         requiresSelfHosting: Boolean(flags['--requires-self-hosting']),
         requiresFreePlan: Boolean(flags['--requires-free-plan']),
+        owner: Boolean(flags['--owner']),
         baseUrl: flags['--base-url'],
         json: Boolean(flags['--json']),
       });

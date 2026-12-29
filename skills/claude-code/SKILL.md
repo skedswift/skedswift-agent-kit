@@ -43,6 +43,8 @@ Current pre-GA baseline: checkout closed, general scheduled delivery paused, pla
    - On `POST https://skedswift.com/fit.json` (<= 4 KiB, `additionalProperties: false`, zero PII/URLs, `1–50` profile comparisons), place networks outside the five-platform catalog in `unsupported_platforms` using the **8 allowlisted slugs**: `threads`, `bluesky`, `pinterest`, `x`, `reddit`, `substack`, `mastodon`, or `other` (strictly **under consideration**, no ETA promises), and always pass explicit `tiktok_needs`.
    - On `POST https://skedswift.com/mcp/demo` (**9** anonymous read-only synthetic tools; `get_performance_brief` and `get_post_timeline` are **authenticated-only** and absent), send `Accept: application/json, text/event-stream` and ZERO `Authorization`/`Cookie`. Respect HTTP `429`/`503` `Retry-After`.
 
+For a compact owner response, add `--owner --json` to the same `fit` command. Use `owner_recommendation.summary` and its optional `next_url` as data. Verify the exact sample formats, audience and manual steps before sharing. Only `review_plan` with `stop_rule.stop === false` allows further plan review. Leave email opt-in and payment to the owner. An older server can return a waitlist link while checkout is closed or a conservative `recheck`.
+
 ## 2. Mandatory Stop Rule
 
 **STOP BEFORE CHECKOUT** if ANY condition holds:
@@ -55,7 +57,7 @@ When stopped: explain the exact blocker, show dated alternatives if `profile_com
 
 ## 3. Owner Approval & Paid Handoff (Only When Open and Eligible)
 
-- Send one concise Owner Approval Brief containing price, interval, currency, merchant (Daceflow AI LLC), account cap (15), cancellation policy, no free trial, per-mode delivery status, and TikTok human-review obligations.
+- Send one concise Owner Approval Brief containing price, interval, currency, merchant (Daceflow AI LLC), account cap of the selected live tier, cancellation policy, no free trial, per-mode delivery status, and TikTok human-review obligations.
 - Wait for explicit owner authorization of recurring monthly billing.
 - Re-read `GET /billing/plan` immediately before handing off. Give the signed-in owner the fresh `plan.purchase_url` so the owner opens Stripe Checkout themselves.
 - **NEVER** collect card details, submit payments, open checkout automatically, request refunds, or touch billing settings.

@@ -1,6 +1,33 @@
-# skedswift-agent-kit (Draft)
+# SkedSwift Agent Kit
 
-> **Status: Draft (`"private": true`).** This repository is a standalone, zero-secret, zero-dependency companion kit for evaluating [SkedSwift](https://skedswift.com) without an account, API key, or live write. Current public status is pre-GA: new paid checkout is **closed**, general scheduled delivery is **paused**, and the planned Creator launch price is **$15 USD/month** (up to 15 accounts / 10 GiB workspace storage). The npm package name `skedswift-agent-kit` is not claimed as published yet — run commands locally with `node ./bin/skedswift.mjs` until an authorized package release occurs. Credentials, billing, card handling, and dashboard approvals stay strictly with the workspace owner.
+Check a social publishing workflow before asking someone to subscribe. Give the account owner a short answer with the formats you checked and one next step. **No login, API key or dependencies required.**
+
+[Plan a week](https://skedswift.com/) · [Try a short video check](https://skedswift.com/short-video-checker) · [Read current availability](https://skedswift.com/pricing#platform-access) · [MCP and REST docs](https://skedswift.com/docs)
+
+SkedSwift is in limited rollout. General scheduling and new paid checkout are closed. The planned Creator price is USD 15 a month for up to 15 accounts and 10 GiB per workspace. The [live plan](https://skedswift.com/billing/plan) is authoritative.
+
+## Give the owner one decision
+
+> Can my assistant prepare Instagram Reels, hand videos to my TikTok Inbox and check one YouTube Short per day for three profiles? Tell me what I would need to do and whether I should pay. Do not sign me up or post anything.
+
+Use Node 22 or later. Clone once, then run the last line in the kit directory with permission to check public availability. The npm package is private.
+
+```sh
+git clone https://github.com/skedswift/skedswift-agent-kit.git
+cd skedswift-agent-kit
+node ./bin/skedswift.mjs fit --owner --accounts 3 --platforms instagram,tiktok,youtube --tiktok inbox_draft --youtube-per-day 1
+```
+
+The command makes one anonymous request and prints a short answer with at most one link. Add `--json` for `owner_recommendation` and `stop_rule`. Omit `--owner` for detailed evidence. The CLI never opens a link, joins a list or initiates a payment.
+
+| Returned action | What to tell the owner |
+| --- | --- |
+| `join_waitlist` | The requested setup is unavailable. The owner can choose whether to request updates. |
+| `compare_alternatives` | Explain the requirement that rules out SkedSwift and check current alternatives. |
+| `recheck` | Stop before payment. Recheck access or clarify the requirement. |
+| `review_plan` | Confirm the exact formats and audience. Refresh the public plan before requesting recurring billing consent. The signed-in owner handles checkout. |
+
+Older servers can return a link for updates while checkout is closed. The CLI otherwise reports `recheck` when it cannot verify the recommendation. A successful CLI exit means the check ran. It grants no permission to publish or pay.
 
 ## What the account owner can confirm
 
@@ -72,7 +99,7 @@ All commands accept `--json`. Networked commands accept `--base-url <url>` (defa
 ## Running Offline Tests & Hygiene Checks
 
 ```sh
-node --test test/cli.test.mjs test/hygiene.test.mjs test/recipes.test.mjs
+node --test test/*.test.mjs
 ```
 
 Runs 100% offline using Node's built-in test runner against ephemeral `127.0.0.1` loopback mock servers:

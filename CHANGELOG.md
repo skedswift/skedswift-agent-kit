@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-29 · Owner recommendations
+
+- Added `fit --owner` and `fit --owner --json` for one scoped decision without credentials.
+- Added the same example to the Codex, Claude Code, OpenClaw and Orca instructions.
+- Only the signed-in owner can approve a subscription. The kit never initiates checkout.
+
 ## Unreleased · December 29, 2026
 
 - Documented owner confirmation and the live and offline checks for Instagram photos, TikTok Inbox and YouTube, including all four agent skills.

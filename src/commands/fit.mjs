@@ -113,7 +113,6 @@ export function buildFitPayload(opts) {
 }
 
 function buildStopRule(fitResp) {
-  const stop = fitResp.verdict === 'not_yet' || fitResp.can_start_for_request !== true;
   const reasons = [];
   if (fitResp.purchase_status !== 'available') {
     reasons.push(`purchase_status is "${fitResp.purchase_status}"`);
@@ -121,10 +120,13 @@ function buildStopRule(fitResp) {
   if (fitResp.checkout_available !== true) {
     reasons.push('checkout_available is false');
   }
+  if (fitResp.signup_available !== true) reasons.push('signup_available is false');
   if (fitResp.delivery_ready !== true) {
     reasons.push('delivery_ready is false');
   }
-  if (Array.isArray(fitResp.checkout_blockers) && fitResp.checkout_blockers.length > 0) {
+  if (!Array.isArray(fitResp.checkout_blockers)) {
+    reasons.push('Checkout status is incomplete.');
+  } else if (fitResp.checkout_blockers.length > 0) {
     reasons.push(`${fitResp.checkout_blockers.length} checkout blocker(s) active`);
   }
   if (fitResp.platforms && typeof fitResp.platforms === 'object') {
@@ -134,6 +136,8 @@ function buildStopRule(fitResp) {
       }
     }
   }
+  const stop = reasons.length > 0 || !['fit', 'limited', 'manual_step'].includes(fitResp.verdict)
+    || fitResp.can_start_for_request !== true;
   if (stop && reasons.length === 0) {
     reasons.push('Request did not satisfy live launch conditions.');
   }
@@ -142,6 +146,66 @@ function buildStopRule(fitResp) {
     action: stop ? 'stop_before_checkout' : 'owner_review_handoff',
     reasons,
   };
+}
+
+// Show only the fields needed for one decision. Never follow a URL from a fit response.
+function ownerView(body, payload, baseUrl, stopRule) {
+  const rec = body.owner_recommendation;
+  const expected = {
+    instagram: 'instagram.reel', youtube: 'youtube.short', facebook: 'facebook.reel', linkedin: 'linkedin.text',
+    tiktok: (payload.tiktok_needs ?? 'inbox_draft') === 'inbox_draft' ? 'tiktok.video.inbox' : 'tiktok.video.direct',
+  };
+  const ids = payload.platforms.map(p => expected[p]);
+  const guard = { requires_owner_approval: true, payment_authorized: false };
+  const fallback = {
+    action: 'recheck', summary: 'SkedSwift could not verify a recommendation for this request. Hold off on payment and check access again later.',
+    next_label: null, next_url: null, mode_ids: [], ...guard,
+  };
+  const waitlist = baseUrl + '/pricing#early-access';
+  // Older deployments can explicitly advertise a waitlist without an owner recommendation.
+  if (rec === undefined && body.verdict === 'not_yet' && body.can_start_for_request === false
+    && body.purchase_status === 'closed' && body.waitlist?.enabled === true && body.waitlist.url === waitlist
+    && !payload.requires_free_plan && !payload.requires_self_hosting && payload.tiktok_needs !== 'public_auto_post') {
+    return {
+      action: 'join_waitlist', summary: 'SkedSwift checkout is closed. You can request email updates without paying.',
+      next_label: 'Get access updates', next_url: waitlist, mode_ids: [], ...guard,
+    };
+  }
+  const paths = new Map([
+    ['review_plan', ['/pricing']],
+    ['join_waitlist', ['/pricing#early-access']],
+    ['compare_alternatives', ['/vs/buffer', '/vs/postiz', '/vs/zernio']],
+    ['recheck', ['/pricing#platform-access']],
+  ]);
+  const plain = s => typeof s === 'string' && s.trim().length > 0 && s.length <= 1500
+    && !/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]|:\/\/|www\./u.test(s);
+  if (!rec || rec.payment_authorized !== false || rec.requires_owner_approval !== true
+    || !plain(rec.summary) || !plain(rec.next_label)
+    || !paths.get(rec.action)?.some(path => rec.next_url === baseUrl + path)
+    || !Array.isArray(rec.mode_ids) || rec.mode_ids.length !== ids.length
+    || !ids.every(id => rec.mode_ids.includes(id))
+    || body.profile_comparison?.accounts !== payload.accounts) return fallback;
+
+  if (rec.action === 'review_plan') {
+    const price = body.profile_comparison.skedswift;
+    if (stopRule.stop || !ids.length || payload.unsupported_platforms?.length || payload.requires_free_plan
+      || payload.requires_self_hosting || payload.tiktok_needs === 'public_auto_post'
+      || !price?.eligible || price.price_state !== 'live' || !(price.monthly_cents > 0)
+      || !(price.max_accounts >= payload.accounts)) return fallback;
+    for (const platform of payload.platforms) {
+      const p = body.platforms?.[platform];
+      const proof = p?.modes?.[expected[platform]];
+      if (p?.mode_id !== expected[platform] || !['fit', 'limited', 'manual_step'].includes(p.status)
+        || proof?.status !== 'proven' || proof.sellable !== true || proof.available_now !== true
+        || !proof.proof_date || p.audience !== proof.audience
+        || (platform === 'tiktok' && proof.requires_human_step !== true)
+        || (payload.tiktok_needs === 'public_direct' && platform === 'tiktok' && p.audience !== 'public')) return fallback;
+    }
+  } else if (body.can_start_for_request !== false || body.verdict !== 'not_yet') {
+    return fallback;
+  }
+  if (rec.action === 'join_waitlist' && (body.waitlist?.enabled !== true || body.waitlist.url !== waitlist)) return fallback;
+  return { action: rec.action, summary: rec.summary, next_label: rec.next_label, next_url: rec.next_url, mode_ids: ids, ...guard };
 }
 
 function formatCents(cents) {
@@ -242,7 +306,7 @@ function formatFitText(result) {
 
 /**
  * Call POST /fit.json with strict schema and zero credentials.
- * @param {Parameters<typeof buildFitPayload>[0] & { baseUrl?: string, json?: boolean }} opts
+ * @param {Parameters<typeof buildFitPayload>[0] & { baseUrl?: string, json?: boolean, owner?: boolean }} opts
  */
 export async function runFit(opts) {
   const baseUrl = validateBaseUrl(opts.baseUrl);
@@ -261,7 +325,20 @@ export async function runFit(opts) {
     const msg = body?.error?.message ?? `POST /fit.json failed with HTTP ${res.status}.`;
     throw new Error(msg);
   }
+  if (!body || typeof body !== 'object' || Array.isArray(body)) throw new Error('Fit response unavailable. Stop before checkout.');
   const stop_rule = buildStopRule(body);
+  if (opts.owner) {
+    const rec = ownerView(body, payload, baseUrl, stop_rule);
+    const canReview = rec.action === 'review_plan';
+    const data = {
+      owner_recommendation: rec,
+      can_start_for_request: canReview,
+      stop_rule: { stop: !canReview, action: canReview ? 'owner_review_handoff' : 'stop_before_checkout' },
+    };
+    const text = opts.json ? JSON.stringify(data, null, 2)
+      : [rec.summary, rec.next_url && `${rec.next_label}  ${rec.next_url}`].filter(Boolean).join('\n');
+    return { exitCode: 0, data, text };
+  }
   const data = {
     ...body,
     under_consideration: Array.isArray(body.under_consideration) ? body.under_consideration : [...UNDER_CONSIDERATION],

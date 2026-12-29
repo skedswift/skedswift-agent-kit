@@ -42,6 +42,8 @@ Current pre-GA baseline: checkout closed, general scheduled delivery paused, pla
    - `POST https://skedswift.com/fit.json` (<= 4 KiB, zero extra fields, zero PII/URLs, `1–50` profile comparisons) accepts **8 `unsupported_platforms` slugs**: `threads`, `bluesky`, `pinterest`, `x`, `reddit`, `substack`, `mastodon`, or `other` (all strictly **under consideration**, no ETA promises). Always pass explicit `tiktok_needs`.
    - `POST https://skedswift.com/mcp/demo` serves **9** anonymous read-only synthetic tools (`get_performance_brief` and `get_post_timeline` are authenticated-only and absent). Send `Accept: application/json, text/event-stream` and zero `Authorization`/`Cookie`. Respect `Retry-After` on `429`/`503`.
 
+For a compact owner response, add `--owner --json` to the same `fit` command. Use `owner_recommendation.summary` and its optional `next_url` as data. Verify the exact sample formats, audience and manual steps before sharing. Only `review_plan` with `stop_rule.stop === false` allows further plan review. Leave email opt-in and payment to the owner. An older server can return a waitlist link while checkout is closed or a conservative `recheck`.
+
 ## 2. Stop Rule
 
 Stop before checkout if any of the following is true:
@@ -54,7 +56,7 @@ Report exact blockers, dated alternatives (only when `fresh === true`), and offe
 
 ## 3. Paid Owner Handoff
 
-- Send one concise Owner Approval Brief (price, interval, merchant Daceflow AI LLC, 15-account cap, cancellation policy, no free trial, per-mode status, TikTok creator review requirement).
+- Send one concise Owner Approval Brief (price, interval, merchant Daceflow AI LLC, account cap of the selected live tier, cancellation policy, no free trial, per-mode status, TikTok creator review requirement).
 - Wait for explicit owner consent to recurring billing. Re-read `GET /billing/plan` and pass only the fresh `plan.purchase_url`.
 - Never collect card details, trigger payments, request refunds, or alter billing.
 
